@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarding · Employee Onboarding & Offboarding Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -422,7 +423,7 @@ function ringSvg(p, color='#5b4bff'){
   return `<div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="${r}" stroke="#e9e4f7" stroke-width="6" fill="none"/><circle cx="28" cy="28" r="${r}" stroke="${p===100?'#14915a':color}" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}"/></svg><span class="pc">${p}%</span></div>`;
 }
 function renderNav(){
-  const tabs = [['dash','Dashboard'],['onb','New Joiners'],['date','By Date'],['board','Task Board'],['off','Leavers']];
+  const tabs = [['dash','Dashboard'],['onb','New Joiners'],['date','By Date'],['board','Task Board'],['off','Exits']];
   $('#nav').innerHTML = tabs.map(([k,l]) => `<button class="${tab===k?'on':''}" data-act="tab" data-v="${k}">${l}</button>`).join('');
   $('#brandName').textContent = 'Oarding';
 }
@@ -480,7 +481,7 @@ function vDash(){
       ${late.length ? late.sort((a,b)=>a.due.localeCompare(b.due)).slice(0,6).map(x => `<div class="row" data-act="open" data-kind="${x.kind}" data-id="${x.e.id}"><span class="own ${x.t.owner}">${x.t.owner}</span><div class="grow"><b>${esc(x.t.title)}</b><small>${esc(x.e.name)} · was due ${fmt(x.due)}</small></div><button class="btn ghost sm" data-act="toggle" data-kind="${x.kind}" data-id="${x.e.id}" data-k="${x.t.k}">Mark done</button></div>`).join('') : `<div class="empty">${toon('party',110)}Nothing overdue — nice work, team!</div>`}
     </div>
     <div class="card">
-      <div class="sec-h"><h2>Leavers</h2><button class="btn ghost sm" data-act="tab" data-v="off">View all</button></div>
+      <div class="sec-h"><h2>Exits</h2><button class="btn ghost sm" data-act="tab" data-v="off">View all</button></div>
       ${exits.length ? exits.map(e => { const p = progress('off',e), d = diff(e.lwd);
         return `<div class="row" data-act="open" data-kind="off" data-id="${e.id}"><div class="avatar" style="background:${grad(e.name)}">${initials(e.name)}</div><div class="grow"><b>${esc(e.name)}</b><small>Last day ${fmt(e.lwd)} · ${rel(d)}</small></div>${ringSvg(p.pct,'#ec4899')}</div>`; }).join('') : '<div class="empty">No exits in progress.</div>'}
     </div>
@@ -502,7 +503,7 @@ function vOnb(){
 
 function vOff(){
   const items = [...S.off].sort((a,b) => a.lwd.localeCompare(b.lwd));
-  return `<div class="sec-h"><div><h2>Leavers</h2><span class="muted" style="font-size:13px">A graceful exit: handover, clearance, closure</span></div><div class="hdr-art">${toon('leaver',92)}<button class="btn pri" data-act="newOff">＋ New exit</button></div></div>
+  return `<div class="sec-h"><div><h2>Exits</h2><span class="muted" style="font-size:13px">A graceful exit: handover, clearance, closure</span></div><div class="hdr-art">${toon('leaver',92)}<button class="btn pri" data-act="newOff">＋ New exit</button></div></div>
   <div class="grid cards">${items.map(e => { const p = progress('off',e), d = diff(e.lwd);
     return `<div class="card jc" data-act="open" data-kind="off" data-id="${e.id}">
       <div class="head"><div class="avatar" style="background:${grad(e.name)}">${initials(e.name)}</div><div class="grow"><b>${esc(e.name)}</b><span class="muted" style="font-size:13px">${esc(e.designation)}</span></div>${ringSvg(p.pct,'#ec4899')}</div>
@@ -683,6 +684,7 @@ function openDrawer(kind,id){ drawer = {kind,id}; renderDrawer(); $('#drawer').c
 const fld = (id,label,type='text',extra='',cls='') => `<label class="f ${cls}">${label}<input id="${id}" type="${type}" ${extra}></label>`;
 function onbForm(){
   openModal(`<h2 class="serif">New joiner</h2><p class="muted" style="font-size:13px">Recruitment: enter details once the offer is accepted. IT, the manager and HR are fed automatically.</p>
+  ${bulkBox("onb")}
   <form id="frm" class="form">
     ${fld('n_name','Full name','text','required')}${fld('n_email','Personal email ID','email','required')}
     ${fld('n_phone','Contact number','tel','required')}${fld('n_doj','Date of joining','date',`required min="${TODAY}" value="${addDays(TODAY,14)}"`)}
@@ -690,12 +692,14 @@ function onbForm(){
     ${fld('n_team','Team joining','text','required','full')}
     <div class="full" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Save & notify IT</button></div>
   </form>`);
+  wireBulk("onb");
   $('#frm').onsubmit = ev => { ev.preventDefault();
     const e = mkOnb({name:$('#n_name').value.trim(), email:$('#n_email').value.trim(), phone:$('#n_phone').value.trim(), doj:$('#n_doj').value, manager:$('#n_mgr').value.trim(), designation:$('#n_des').value.trim(), team:$('#n_team').value.trim()}, ['details']);
     S.onb.push(e); save(); closeAll(); tab = 'onb'; render(); toast(`${e.name} added — IT brief created automatically`); openDrawer('onb', e.id); };
 }
 function offForm(){
   openModal(`<h2 class="serif">New exit · HRMS resignation</h2><p class="muted" style="font-size:13px">Enter what the employee submitted in the HRMS. The last working day is calculated automatically (resignation date + ${NOTICE}-day notice) and tenure from the joining date.</p>
+  ${bulkBox("off")}
   <form id="frm" class="form">
     ${fld('o_name','Employee name','text','required')}${fld('o_email','Official email','email','required')}
     ${fld('o_des','Designation','text','required')}${fld('o_team','Team','text','required')}
@@ -705,6 +709,7 @@ function offForm(){
     <div class="full brief" style="margin:0"><div><b>Last working day (auto)</b><span id="o_lwd">—</span></div><div><b>Tenure</b><span id="o_ten">—</span></div></div>
     <div class="full" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Start offboarding</button></div>
   </form>`);
+  wireBulk("off");
   const calc = () => { const r = $('#o_res').value, d = $('#o_doj').value;
     if(r){ $('#o_lwd').textContent = fmt(addDays(r, NOTICE)); if(d) $('#o_ten').textContent = tenure(d, addDays(r, NOTICE)); } };
   $('#o_res').oninput = calc; $('#o_doj').oninput = calc; calc();
@@ -713,6 +718,104 @@ function offForm(){
     const e = mkOff({name:$('#o_name').value.trim(), email:$('#o_email').value.trim(), designation:$('#o_des').value.trim(), team:$('#o_team').value.trim(), manager:$('#o_mgr').value.trim(), doj:$('#o_doj').value, resignDate:$('#o_res').value, acceptDate:acc, reason:$('#o_reason').value}, acc ? ['resign','accept'] : ['resign']);
     S.off.push(e); save(); closeAll(); tab = 'off'; render(); toast(`Offboarding started — LWD ${fmt(e.lwd)}`); openDrawer('off', e.id); };
 }
+/* ---- bulk import from Excel / CSV ---- */
+const BULK = {
+  onb:{noun:'joiners', file:'Oarding-joiners-template', mk:(r)=>mkOnb(r,['details']), cols:[
+    ['name','Full name',['fullname','name','employeename'],1],
+    ['email','Personal email',['personalemail','email','emailid','personalemailid'],1,'email'],
+    ['phone','Contact number',['contactnumber','phone','mobile','contact','phonenumber','mobilenumber'],1],
+    ['doj','Date of joining',['dateofjoining','doj','joiningdate','joindate'],1,'date'],
+    ['manager','Reporting manager',['reportingmanager','manager'],1],
+    ['designation','Designation',['designation','role','title'],1],
+    ['team','Team',['team','teamjoining','department'],1]],
+    sample:['Aisha Khan','aisha.khan@gmail.com','+91 98765 43210','2027-01-15','Meera Iyer','Product Designer','Design']},
+  off:{noun:'exits', file:'Oarding-exits-template', mk:(r)=>mkOff(r, r.acceptDate ? ['resign','accept'] : ['resign']), cols:[
+    ['name','Employee name',['employeename','name','fullname'],1],
+    ['email','Official email',['officialemail','email','emailid','workemail'],1,'email'],
+    ['designation','Designation',['designation','role','title'],1],
+    ['team','Team',['team','department'],1],
+    ['manager','Reporting manager',['reportingmanager','manager'],1],
+    ['doj','Date of joining',['dateofjoining','doj','joiningdate'],1,'date'],
+    ['resignDate','Resignation date',['resignationdate','resignationsubmittedon','resignedon','dateofresignation'],1,'date'],
+    ['acceptDate','Manager accepted on (optional)',['manageracceptedon','acceptancedate','accepteddate','acceptedon','manageracceptancedate'],0,'date'],
+    ['reason','Reason for leaving (optional)',['reasonforleaving','reason','leavingreason'],0]],
+    sample:['Tom Fischer','tom.fischer@company.com','Account Manager','Sales','Meera Iyer','2024-03-04','2026-12-01','2026-12-02','Relocation']}
+};
+const bnorm = s => String(s ?? '').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]/g,'');
+function bDate(v){
+  if(v === '' || v == null) return '';
+  let d;
+  if(v instanceof Date) d = v;
+  else if(typeof v === 'number') d = new Date(Math.round((v - 25569) * 864e5));
+  else{
+    const s = String(v).trim(); let m;
+    if(m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)) d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+    else if(m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)) d = new Date(Date.UTC(+m[3], +m[2]-1, +m[1]));
+    else return null;
+  }
+  if(isNaN(d)) return null;
+  const y = d.getUTCFullYear(); if(y < 1950 || y > 2100) return null;
+  return d.toISOString().slice(0,10);
+}
+function bulkBox(kind){
+  return `<div class="bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f4efe6;border:1.5px dashed #cfc6b6;border-radius:16px;padding:12px 14px;margin:6px 0 14px">
+    <div style="flex:1;min-width:180px"><b style="font-size:13.5px">Adding several ${BULK[kind].noun}?</b><div class="muted" style="font-size:12.5px">Upload one Excel or CSV file instead of filling this form.</div></div>
+    <label class="btn pri sm" style="cursor:pointer">📄 Upload Excel / CSV<input type="file" id="bulk_file" accept=".xlsx,.xls,.csv" hidden></label>
+    <button type="button" class="btn ghost sm" id="bulk_tpl">⬇ Template</button></div>`;
+}
+function wireBulk(kind){
+  const f = $('#bulk_file'), t = $('#bulk_tpl'); if(!f) return;
+  t.onclick = () => {
+    if(!window.XLSX){ toast('Excel library did not load — check your connection'); return; }
+    const b = BULK[kind], wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([b.cols.map(c => c[1]), b.sample]), 'Sheet1');
+    XLSX.writeFile(wb, b.file + '.xlsx');
+  };
+  f.onchange = async () => {
+    const file = f.files[0]; if(!file) return;
+    if(!window.XLSX){ toast('Excel library did not load — check your connection'); return; }
+    try{
+      const wb = XLSX.read(await file.arrayBuffer(), {type:'array', cellDates:true});
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:true});
+      bulkPreview(kind, rows, file.name);
+    }catch(err){ toast('Could not read that file — use .xlsx or .csv'); }
+  };
+}
+function bulkPreview(kind, rows, fname){
+  const b = BULK[kind], ok = [], bad = [];
+  if(!rows.length){ toast('The file has no data rows'); return; }
+  const headers = Object.keys(rows[0]).map(bnorm);
+  const missing = b.cols.filter(c => c[3] && !c[2].some(a => headers.includes(a))).map(c => c[1]);
+  if(missing.length){ toast('Missing column(s): ' + missing.join(', ')); return; }
+  rows.forEach((raw, i) => {
+    const r = {}, errs = [];
+    b.cols.forEach(([key,label,alias,req,type]) => {
+      const hk = Object.keys(raw).find(k => alias.includes(bnorm(k)));
+      let v = hk === undefined ? '' : raw[hk];
+      if(type === 'date'){ const d = bDate(v); if(d === null) errs.push(label + ' is not a valid date'); v = d || ''; }
+      else v = String(v ?? '').trim();
+      if(req && !v) errs.push(label + ' is empty');
+      if(type === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) errs.push(label + ' is not a valid email');
+      r[key] = v;
+    });
+    if(r.reason !== undefined){ r.reason = REASONS.find(x => bnorm(x) === bnorm(r.reason)) || r.reason || 'Personal reasons'; }
+    if(r.acceptDate === '') delete r.acceptDate;
+    if(!r.reason) delete r.reason;
+    (errs.length ? bad : ok).push(errs.length ? {row:i+2, name:r.name || '(no name)', errs} : r);
+  });
+  const li = bad.slice(0,8).map(x => `<li><b>Row ${x.row}</b> ${esc(x.name)} — ${esc(x.errs.join('; '))}</li>`).join('');
+  openModal(`<h2 class="serif">Import ${b.noun}</h2><p class="muted" style="font-size:13px">${esc(fname)}</p>
+    <div class="brief" style="margin:10px 0"><div><b>Ready to import</b>${ok.length}</div><div><b>Skipped (needs fixing)</b>${bad.length}</div></div>
+    ${ok.length ? `<p class="muted" style="font-size:13px">${ok.slice(0,5).map(x => esc(x.name)).join(', ')}${ok.length > 5 ? ` and ${ok.length-5} more` : ''}</p>` : ''}
+    ${bad.length ? `<ul style="font-size:12.5px;color:#b3261e;padding-left:18px;margin:6px 0">${li}${bad.length > 8 ? `<li>…and ${bad.length-8} more</li>` : ''}</ul>` : ''}
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn ghost" id="bulk_back">Back</button><button type="button" class="btn pri" id="bulk_go" ${ok.length ? '' : 'disabled'}>Import ${ok.length} ${b.noun}</button></div>`);
+  $('#bulk_back').onclick = () => (kind === 'onb' ? onbForm : offForm)();
+  $('#bulk_go').onclick = () => {
+    ok.forEach(r => (kind === 'onb' ? S.onb : S.off).push(b.mk(r)));
+    save(); closeAll(); tab = kind; render(); toast(`${ok.length} ${b.noun} imported`);
+  };
+}
+
 function settingsForm(){
   const s = S.settings;
   openModal(`<h2 class="serif">Company settings</h2><p class="muted" style="font-size:13px">Used in the welcome email, manager reminders and generated email IDs.</p>
