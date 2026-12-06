@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oarding · Employee Onboarding & Offboarding Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f2ea; --ink:#1d1b3a; --muted:#6b6985; --line:#e9e3d8; --card:#ffffffcc;
+  --ind:#5b4bff; --pink:#ff5fa2; --done:#14915a; --done-bg:#dcf5e8; --pend:#b7690b; --pend-bg:#fff0d4; --late:#d6334a; --late-bg:#ffe1e6;
+  --recruitment:#f97316; --it:#0ea5e9; --manager:#ec4899; --hr:#8b5cf6;
+  --r:20px; --shadow:0 10px 30px -12px rgba(40,30,120,.25);
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;position:relative;overflow-x:hidden}
+body::before,body::after{content:"";position:fixed;z-index:0;border-radius:50%;filter:blur(90px);opacity:.55;pointer-events:none}
+body::before{width:520px;height:520px;background:#c9c2ff;top:-160px;left:-120px}
+body::after{width:480px;height:480px;background:#ffc6dd;bottom:-160px;right:-100px}
+.app{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:22px 22px 60px}
+h1,h2,h3,.serif{font-family:'Fraunces',serif;letter-spacing:-.01em}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:24px}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Fraunces',serif;font-weight:800;font-size:26px}
+.logo i{width:34px;height:34px;border-radius:12px;background:conic-gradient(from 200deg,var(--ind),var(--pink),#ffb347,var(--ind));display:grid;place-items:center;position:relative}
+.logo i::after{content:"";width:12px;height:12px;border-radius:50%;background:#fff}
+.nav{display:flex;gap:4px;background:#fff9;border:1px solid var(--line);padding:5px;border-radius:999px;backdrop-filter:blur(8px);margin-left:auto}
+.nav button{padding:9px 18px;border-radius:999px;font-weight:600;font-size:14px;color:var(--muted);transition:.2s}
+.nav button.on{background:var(--ink);color:#fff;box-shadow:0 6px 16px -6px #1d1b3a99}
+.iconbtn{width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:18px}
+
+/* generic */
+.btn{padding:11px 18px;border-radius:14px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px;transition:.2s}
+.btn.pri{background:linear-gradient(135deg,var(--ind),#8b5cf6 55%,var(--pink));color:#fff;box-shadow:0 10px 22px -10px var(--ind)}
+.btn.pri:hover{transform:translateY(-2px)}
+.btn.ghost{background:#fff;border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--ind)}
+.btn.sm{padding:7px 12px;font-size:12.5px;border-radius:11px}
+.btn.danger{color:var(--late);background:var(--late-bg)}
+.card{background:var(--card);backdrop-filter:blur(10px);border:1px solid #fff;border-radius:var(--r);box-shadow:var(--shadow);padding:22px}
+.grid{display:grid;gap:18px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip.done{background:var(--done-bg);color:var(--done)}
+.chip.pending{background:var(--pend-bg);color:var(--pend)}
+.chip.late{background:var(--late-bg);color:var(--late)}
+.chip.soft{background:#efeafe;color:var(--ind)}
+.own{color:#fff;padding:3px 9px;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.own.Finance{background:#0d9488}.own.Recruitment{background:var(--recruitment)}.own.IT{background:var(--it)}.own.Manager{background:var(--manager)}.own.HR{background:var(--hr)}
+.muted{color:var(--muted)}
+.avatar{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;flex:none}
+h2{font-size:22px;margin-bottom:4px}
+.sec-h{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:6px 0 16px;flex-wrap:wrap}
+
+/* hero */
+.hero{border-radius:28px;padding:34px;color:#fff;background:linear-gradient(120deg,#2b2370,#5b4bff 55%,#ff5fa2);position:relative;overflow:hidden;margin-bottom:20px;box-shadow:0 24px 50px -20px #5b4bffaa}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:300px;height:300px;border-radius:50%;border:44px solid #ffffff1c}
+.hero::before{content:"";position:absolute;right:120px;bottom:-90px;width:200px;height:200px;border-radius:50%;background:#ffffff14}
+.hero h1{font-size:clamp(28px,4vw,42px);font-weight:800;max-width:600px;line-height:1.1}
+.hero p{opacity:.85;margin:10px 0 20px;max-width:520px}
+.hero .btn.ghost{background:#ffffff26;border-color:#ffffff40;color:#fff}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:20px}
+.kpi{padding:20px}
+.kpi b{font-family:'Fraunces',serif;font-size:42px;line-height:1;display:block;margin:8px 0 4px}
+.kpi small{font-weight:600;color:var(--muted)}
+.kpi .lab{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.two{grid-template-columns:1.4fr 1fr}
+@media(max-width:900px){.two{grid-template-columns:1fr}.nav{margin-left:0;order:3;width:100%;overflow:auto}}
+
+/* rows */
+.row{display:flex;align-items:center;gap:14px;padding:12px 8px;border-radius:14px;cursor:pointer;transition:.15s}
+.row:hover{background:#5b4bff0f}
+.row + .row{border-top:1px dashed var(--line)}
+.row .grow{flex:1;min-width:0}
+.row .grow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .grow small{color:var(--muted);font-size:12.5px}
+.bar{height:10px;border-radius:999px;background:#ece8f6;overflow:hidden}
+.bar span{display:block;height:100%;border-radius:inherit;transition:width .5s}
+.teamrow{margin-bottom:16px}
+.teamrow .t{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;margin-bottom:6px}
+
+/* joiner cards */
+.cards{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.jc{cursor:pointer;transition:.25s;position:relative}
+.jc:hover{transform:translateY(-4px);box-shadow:0 22px 40px -18px rgba(60,40,200,.4)}
+.jc .head{display:flex;gap:14px;align-items:center}
+.jc .head .grow{flex:1;min-width:0}
+.jc .head b{font-size:17px;display:block}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:16px 0;font-size:13px}
+.meta span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.steps{display:flex;gap:5px}
+.steps i{flex:1;height:8px;border-radius:99px;background:#e4dff2}
+.steps i.d{background:var(--done)}
+.ring{position:relative;width:56px;height:56px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring svg{display:block}
+.ring .pc{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800;line-height:1;color:var(--ink)}
+.qcard{display:flex;align-items:center;gap:22px;margin-bottom:20px;background:linear-gradient(120deg,#fff8e6,#ffe9f2);border:1px solid #fff;position:relative;overflow:hidden}
+.qcard .qt{font-family:'Fraunces',serif;font-size:clamp(18px,2.2vw,24px);font-weight:600;line-height:1.3}
+.qcard .ql{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#b7690b;margin-bottom:6px}
+.qcard::before{content:"“";position:absolute;left:150px;top:-30px;font-family:'Fraunces',serif;font-size:160px;color:#ff5fa233;line-height:1}
+
+/* table */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.pill{padding:8px 15px;border-radius:999px;background:#fff;border:1px solid var(--line);font-weight:700;font-size:13px;color:var(--muted)}
+.pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:10px 12px}
+td{padding:12px;border-top:1px solid var(--line);vertical-align:middle}
+tr.tr{cursor:pointer}tr.tr:hover td{background:#5b4bff0d}
+.tablewrap{overflow-x:auto}
+
+/* drawer / modal */
+.scrim{position:fixed;inset:0;background:#1d1b3a66;backdrop-filter:blur(3px);z-index:50;display:none}
+.scrim.show{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,100%);background:#fbf8f3;z-index:60;transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);overflow-y:auto;padding:26px;box-shadow:-20px 0 60px -20px #1d1b3a66}
+.drawer.show{transform:none}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-48%) scale(.97);opacity:0;pointer-events:none;width:min(620px,94vw);max-height:90vh;overflow:auto;background:#fffdf9;border-radius:26px;padding:28px;z-index:70;transition:.25s;box-shadow:0 40px 80px -20px #1d1b3aaa}
+.modal.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.form .full{grid-column:1/-1}
+label.f{display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.in,label.f input,label.f select,label.f textarea,.in2{width:100%;margin-top:6px;padding:11px 13px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:14px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
+.in2{margin-top:0}
+label.f input:focus,label.f select:focus,label.f textarea:focus,.in2:focus{outline:none;border-color:var(--ind);box-shadow:0 0 0 4px #5b4bff1f}
+textarea{resize:vertical;min-height:90px;line-height:1.5}
+.dhead{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.dhead .grow{flex:1}
+.dhead h2{margin:0}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;padding:18px;border-radius:18px;background:#fff;border:1px solid var(--line);margin-bottom:22px;font-size:13.5px}
+.facts span{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.task{display:flex;gap:14px;padding:16px 0;position:relative}
+.task + .task{border-top:1px dashed var(--line)}
+.dot{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:14px;font-weight:800;border:2.5px solid var(--pend);color:var(--pend);background:#fff}
+.dot.d{background:var(--done);border-color:var(--done);color:#fff}
+.task .body{flex:1;min-width:0}
+.task .tt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.task .tt b{font-size:15.5px}
+.task p.desc{font-size:13px;color:var(--muted);margin-bottom:10px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.panel .form{margin:0}
+.brief{font-size:12.5px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;background:#e9f6fd;border-radius:12px;padding:12px;margin-bottom:10px}
+.brief b{color:#0b6a99;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;display:block}
+.brief .t{grid-column:1/-1;font-weight:700;color:#0b6a99}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.togg{margin-left:auto;align-self:flex-start}
+.mono{font-family:ui-monospace,Menlo,monospace}
+.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,40px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;font-weight:600;font-size:14px;opacity:0;transition:.3s;z-index:99;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.empty{text-align:center;color:var(--muted);padding:30px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:600;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.note{font-size:12px;color:var(--muted);margin-top:26px;text-align:center}
+.tagline{display:block;font-family:'Plus Jakarta Sans',sans-serif;font-weight:600;font-size:11px;letter-spacing:.02em;color:var(--muted);margin-top:3px}
+.tagline b{color:var(--ind);font-weight:800}
+.eq{display:inline-flex;gap:8px;align-items:center;background:#ffffff26;border:1px solid #ffffff40;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;margin-bottom:14px;position:relative;z-index:2}
+.eq b{background:#fff;color:var(--ind);padding:1px 8px;border-radius:99px}
+.datecard{display:flex;gap:20px;align-items:flex-start}
+.dateblock{flex:none;width:72px;text-align:center;border-radius:18px;background:#fff;border:2px solid var(--ink);padding:8px 0 6px;box-shadow:4px 4px 0 var(--ink)}
+.dateblock b{display:block;font-family:'Fraunces',serif;font-size:30px;line-height:1}
+.dateblock span{display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--pink)}
+.dateblock small{font-size:11px;color:var(--muted);font-weight:600}
+.dateblock.today{background:var(--ink);color:#fff}.dateblock.today small{color:#ccc}
+.note2{background:#fff3cf;color:#8a5a00;border-radius:10px;padding:7px 12px;font-size:12.5px;font-weight:600;margin-bottom:8px}
+/* cartoon art */
+.toon{display:block;overflow:visible}
+.tbg{display:inline-grid;place-items:end center;border-radius:50%;overflow:hidden;flex:none;border:2.5px solid #1d1b3a}
+.tbg svg{display:block}
+.hero-art{position:absolute;right:26px;bottom:0;display:flex;align-items:flex-end;gap:0;z-index:1}
+.hero-art .bob{display:block}.hero-art .bob:nth-child(2){margin:0 -26px;position:relative;z-index:2}
+.hero-art .bob{animation:bob 3.2s ease-in-out infinite;transform-origin:50% 100%}
+.hero-art .bob:nth-child(2){animation-delay:-1.1s}.hero-art .bob:nth-child(3){animation-delay:-2s}
+.floaty{position:absolute;z-index:1;animation:float 5s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-12px) rotate(4deg)}}
+.tgroup{display:flex}.tgroup .tbg{margin-left:-10px;background:#fff}.tgroup .tbg:first-child{margin-left:0}
+.hdr-art{display:flex;align-items:flex-end;gap:16px}
+.empty .toon{margin:0 auto 6px}
+@media(max-width:1000px){.hero-art,.floaty{display:none}}
+@media(prefers-reduced-motion:reduce){.bob,.floaty{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo"><i></i><div style="line-height:1.05"><span id="brandName">Oarding</span><small class="tagline"><b>On</b>boarding + <b>Off</b>boarding = <b>Oarding</b></small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <span class="chip soft" id="syncState" style="display:none"></span>
+    <button class="iconbtn" data-act="settings" title="Company settings">⚙</button>
+    <button class="iconbtn" data-act="signout" title="Sign out" id="signoutBtn" style="display:none">⏻</button>
+  </header>
+  <main id="view"></main>
+  <p class="note">Data is stored in your Supabase database and shared by everyone on the HR allow-list. Temporary passwords are never stored. This app is not connected to your HRMS and sends no email: use “Copy” on each reminder and send it from your mail client.</p>
+</div>
+
+<div class="modal show" id="auth" style="display:none;text-align:center">
+  <h2 class="serif" style="font-size:30px">Oarding</h2>
+  <p class="muted" style="font-size:13px;margin-bottom:6px"><b>On</b>boarding + <b>Off</b>boarding = <b>Oarding</b></p>
+  <p class="muted" id="authMsg" style="font-size:13px">Sign in with your HR work email.</p>
+  <form id="authForm" class="form" style="grid-template-columns:1fr">
+    <label class="f">Email<input id="a_email" type="email" required autocomplete="username"></label>
+    <label class="f">Password<input id="a_pwd" type="password" required minlength="8" autocomplete="current-password"></label>
+    <button class="btn pri" style="justify-content:center">Sign in</button>
+    <button type="button" class="btn ghost" id="a_signup" style="justify-content:center">Create account</button>
+  </form>
+  <p class="muted" style="font-size:12px">Only emails added to the HR allow-list can see data.</p>
+</div>
+
+<div class="scrim" id="scrim" data-act="closeAll"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="modal" id="modal"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*6e4); return z.toISOString().slice(0,10); };
+const TODAY = iso(new Date());
+const dt = s => new Date(s + 'T00:00:00');
+const addDays = (s, n) => { const d = dt(s); d.setDate(d.getDate() + n); return iso(d); };
+const diff = s => Math.round((dt(s) - dt(TODAY)) / 864e5);
+const fmt = s => s ? dt(s).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) : '—';
+const fmtLong = s => s ? dt(s).toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'}) : '—';
+const initials = n => n.split(/\s+/).map(w => w[0]).slice(0,2).join('').toUpperCase();
+const grads = ['#5b4bff,#8b5cf6','#ff5fa2,#ff9a6c','#0ea5e9,#22d3ee','#f97316,#facc15','#14915a,#5ee1a8','#ec4899,#8b5cf6'];
+const grad = n => 'linear-gradient(135deg,' + grads[[...n].reduce((a,c)=>a+c.charCodeAt(0),0) % grads.length] + ')';
+const rel = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`;
+const TEAMS = ['Recruitment','IT','Manager','HR','Finance'];
+const TCOL = {Recruitment:'#f97316', IT:'#0ea5e9', Manager:'#ec4899', HR:'#8b5cf6', Finance:'#0d9488'};
+const NOTICE = 30; // notice period (days) for all employees
+
+/* ============ daily HR thoughts (original lines) ============ */
+const HRQ = [
+  'Every employee file is a person’s story. Treat the paperwork with the same care as the human.',
+  'A great first day is remembered for years. A forgotten laptop is remembered for just as long.',
+  'Say thank you at the exit as warmly as you said welcome at the start.',
+  'Listen to understand, not to reply. Most problems get smaller once someone feels heard.',
+  'Clear expectations are the kindest form of management.',
+  'Confidential means confidential. Trust is built over years and lost in one conversation.',
+  'Feedback given early is a gift. Feedback given late is a surprise.',
+  'Be firm on policy and soft on people — you can do both.',
+  'Culture is what people do when no one is watching. Model it daily.',
+  'A reminder sent today saves an escalation tomorrow.',
+  'Not every resignation is a loss. Learn from every goodbye and you gain a better hello.',
+  'Fairness doesn’t mean treating everyone the same; it means giving everyone what they need to succeed.',
+  'Document the conversation, remember the person.',
+  'The best onboarding feels like being expected, not being processed.',
+  'Your calm is contagious. In a tense moment, be the steady one in the room.',
+  'Small rituals — a welcome note, a Day-1 lunch, a farewell card — carry big meaning.',
+  'Today’s exit interview is tomorrow’s retention strategy.',
+  'Curiosity beats assumption. Ask one more question before you decide.',
+  'Close the loop: if you promised an update, send it even if the answer is “not yet”.',
+  'You are the bridge between the company’s goals and its people. Walk it kindly.'
+];
+let qShift = 0;
+const dayNo = () => Math.floor((dt(TODAY) - new Date(dt(TODAY).getFullYear(), 0, 0)) / 864e5);
+
+/* ============ cartoon illustrations (inline SVG) ============ */
+const INK = '#1d1b3a';
+const TOON = {
+  hr:      {skin:'#f6c9a0', hair:'#5a3825', shirt:'#8b5cf6'},
+  it:      {skin:'#c68b5e', hair:'#1d1b3a', shirt:'#0ea5e9'},
+  manager: {skin:'#f1c27d', hair:'#9aa0a6', shirt:'#ec4899'},
+  finance: {skin:'#8d5a3b', hair:'#1d1b3a', shirt:'#0d9488'},
+  recruit: {skin:'#f6c9a0', hair:'#d97706', shirt:'#f97316'},
+  joiner:  {skin:'#e0ac82', hair:'#3b2a20', shirt:'#5b4bff'},
+  leaver:  {skin:'#f1c27d', hair:'#1d1b3a', shirt:'#64748b'},
+  party:   {skin:'#f6c9a0', hair:'#7c3aed', shirt:'#ff5fa2'}
+};
+const TTOON = {Recruitment:'recruit', IT:'it', Manager:'manager', HR:'hr', Finance:'finance'};
+function bubble(text, x = 82, y = 8){
+  return `<g transform="translate(${x-82} ${y-8})"><path d="M88 8h24a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H98l-6 6v-6h-4a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><text x="100" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="${INK}" font-family="Plus Jakarta Sans,sans-serif">${text}</text></g>`;
+}
+function toon(kind, size = 90, crop = false){
+  const P = TOON[kind] || TOON.hr, s = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`, t = 'fill="none"';
+  let props = '', hat = '', face = '';
+  const arm = (d) => `<path d="${d}" stroke="${INK}" stroke-width="12" ${t} stroke-linecap="round"/><path d="${d}" stroke="${P.shirt}" stroke-width="7" ${t} stroke-linecap="round"/>`;
+  const hand = (x, y) => `<circle cx="${x}" cy="${y}" r="6" fill="${P.skin}" ${s}/>`;
+  switch(kind){
+    case 'hr': props = `<g transform="rotate(8 90 100)"><rect x="76" y="86" width="28" height="34" rx="5" fill="#fff" ${s}/><rect x="84" y="81" width="12" height="9" rx="3" fill="#fbbf24" stroke="${INK}" stroke-width="2.5"/><path d="M82 100h16M82 107h16M82 114h10" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/></g>${hand(76,108)}<rect x="34" y="98" width="14" height="18" rx="3" fill="#fff" stroke="${INK}" stroke-width="2.5"/><circle cx="41" cy="104" r="3" fill="#8b5cf6"/>`; break;
+    case 'it': hat = `<path d="M35 56Q33 28 60 28Q87 28 85 56" stroke="${INK}" stroke-width="4" ${t} stroke-linecap="round"/><rect x="30" y="50" width="9" height="16" rx="4" fill="#fbbf24" stroke="${INK}" stroke-width="2.5"/><rect x="81" y="50" width="9" height="16" rx="4" fill="#fbbf24" stroke="${INK}" stroke-width="2.5"/><path d="M85 64Q86 74 74 74" stroke="${INK}" stroke-width="2.5" ${t} stroke-linecap="round"/>`;
+      props = `<rect x="30" y="96" width="60" height="26" rx="5" fill="#dbe4ee" ${s}/><circle cx="60" cy="109" r="4.5" fill="#0ea5e9"/>`; break;
+    case 'manager': face = `<circle cx="51" cy="56" r="8" ${t} stroke="${INK}" stroke-width="2.5"/><circle cx="69" cy="56" r="8" ${t} stroke="${INK}" stroke-width="2.5"/><path d="M59 56h2" stroke="${INK}" stroke-width="2.5"/>`;
+      props = `<path d="M55 86h10l2 20-7 8-7-8z" fill="#ef4444" ${s} stroke-width="2.5"/><path d="M84 92q-3-4 0-7M91 92q-3-4 0-7" stroke="${INK}" stroke-width="2.5" ${t} stroke-linecap="round"/><rect x="79" y="97" width="17" height="19" rx="3" fill="#fff" ${s}/><path d="M96 102q9 0 9 7t-9 7" ${t} ${s}/>${hand(78,108)}`; break;
+    case 'finance': props = `<rect x="22" y="97" width="22" height="25" rx="4" fill="#334155" ${s}/><rect x="26" y="101" width="14" height="6" rx="1.5" fill="#86efac"/><path d="M27 112h2M33 112h2M39 112h1M27 117h2M33 117h2M39 117h1" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="94" cy="118" rx="13" ry="5" fill="#fbbf24" ${s} stroke-width="2.5"/><ellipse cx="94" cy="112" rx="13" ry="5" fill="#fbbf24" ${s} stroke-width="2.5"/><circle cx="98" cy="88" r="10" fill="#fbbf24" ${s} stroke-width="2.5"/><text x="98" y="93" text-anchor="middle" font-size="13" font-weight="800" fill="${INK}" font-family="sans-serif">$</text>`; break;
+    case 'recruit': props = `<rect x="78" y="86" width="26" height="34" rx="3" fill="#fff" ${s}/><circle cx="91" cy="97" r="5" fill="#f97316" stroke="${INK}" stroke-width="2"/><path d="M83 108h16M83 114h11" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/><circle cx="38" cy="102" r="10" fill="#7dd3fc" fill-opacity=".45" ${s}/><path d="M31 110L23 119" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`; break;
+    case 'joiner': props = arm('M34 94Q16 88 20 64') + hand(20,60) + bubble('Hi!') + `<path d="M52 82v10" stroke="#fff" stroke-width="3"/><rect x="43" y="94" width="14" height="18" rx="3" fill="#fff" stroke="${INK}" stroke-width="2.5"/><circle cx="50" cy="101" r="3" fill="#ff5fa2"/>`; break;
+    case 'leaver': props = `<path d="M28 94h64l-5 28H33z" fill="#d4a373" ${s}/><path d="M28 94l32 8 32-8" ${t} stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 94Q54 84 44 86Q49 95 60 94zM60 94Q68 80 80 83Q75 94 60 94z" fill="#22c55e" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` + bubble('Bye!'); break;
+    case 'party': hat = `<path d="M47 34L60 5l13 29z" fill="#fbbf24" ${s}/><circle cx="60" cy="5" r="4" fill="#ef4444" stroke="${INK}" stroke-width="2.5"/><path d="M52 24h16" stroke="#ef4444" stroke-width="3"/>`;
+      props = arm('M34 94Q16 84 18 60') + arm('M86 94Q104 84 102 60') + hand(18,56) + hand(102,56) + `<circle cx="14" cy="30" r="3" fill="#0ea5e9"/><rect x="100" y="26" width="6" height="6" fill="#ff5fa2" transform="rotate(20 103 29)"/><circle cx="108" cy="44" r="2.5" fill="#22c55e"/><rect x="8" y="46" width="5" height="5" fill="#fbbf24" transform="rotate(30 10 48)"/><circle cx="30" cy="12" r="2.5" fill="#ff5fa2"/>`; break;
+  }
+  const body = `<path d="M24 124Q24 82 60 82Q96 82 96 124z" fill="${P.shirt}" ${s}/><path d="M50 82l10 13 10-13" fill="#fff" ${s} stroke-width="2.5"/>`;
+  const head = `<circle cx="60" cy="56" r="25" fill="${P.skin}" ${s}/><path d="M35 54Q33 27 60 27Q87 27 85 54Q76 41 60 43Q44 41 35 54z" fill="${P.hair}" ${s}/><circle cx="51" cy="58" r="2.8" fill="${INK}"/><circle cx="69" cy="58" r="2.8" fill="${INK}"/><circle cx="44" cy="66" r="4" fill="#ff8fab" opacity=".55"/><circle cx="76" cy="66" r="4" fill="#ff8fab" opacity=".55"/><path d="M52 67Q60 75 68 67" ${t} stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+  const vb = crop ? '14 22 92 92' : '0 0 120 124';
+  const body2 = body + head + face + hat + props;
+  return `<svg class="toon" width="${size}" height="${Math.round(size * (crop ? 1 : 124/120))}" viewBox="${vb}" role="img" aria-label="${kind} illustration" xmlns="http://www.w3.org/2000/svg">${body2}</svg>`;
+}
+const teamToon = (team, size = 40) => `<span class="tbg" title="${team}" style="width:${size}px;height:${size}px;background:${TCOL[team]}33">${toon(TTOON[team], size, true)}</span>`;
+function floatIcon(kind, style){
+  const g = {
+    cal: `<rect x="4" y="9" width="40" height="34" rx="7" fill="#fff" stroke="${INK}" stroke-width="3"/><rect x="4" y="9" width="40" height="11" rx="5" fill="#ff5fa2" stroke="${INK}" stroke-width="3"/><path d="M14 4v9M34 4v9" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M13 30l5 5 9-9" fill="none" stroke="#14915a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+    mail: `<rect x="3" y="9" width="42" height="30" rx="6" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M5 12l19 15 19-15" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+    star: `<path d="M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z" fill="#fbbf24" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`
+  }[kind];
+  return `<svg class="floaty" style="${style}" width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">${g}</svg>`;
+}
+
+/* ============ task definitions ============ */
+const ONB = [
+  {k:'details', title:'Candidate details entered', owner:'Recruitment', off:-7, desc:'Offer accepted → Recruitment captures joiner details. Everything downstream is auto-filled from this record.'},
+  {k:'itEmail', title:'Official email ID & password created', owner:'IT', off:-2, desc:'Due 2 days before joining. Joiner details are auto-shared to IT below.'},
+  {k:'laptop', title:'Laptop availability checked', owner:'IT', off:-2, desc:'Confirm a laptop is in stock (or raise procurement) for the joining date.'},
+  {k:'mgrRemind', title:'Reporting manager reminded', owner:'Manager', off:-3, desc:'Reminder that a new joiner starts on their team, with the date and details.'},
+  {k:'plan', title:'Week-1 plan & responsibilities ready', owner:'Manager', off:-3, desc:'Manager defines role, responsibilities and a clear plan for the first week.'},
+  {k:'oneone', title:'1:1 with the manager on joining day', owner:'Manager', off:0, desc:'Manager meets the new joiner for a 1:1 discussion on Day 1.'},
+  {k:'welcome', title:'Welcome email sent', owner:'HR', off:-1, desc:'Quote, first-day schedule, manager, location, timings, company links.'}
+];
+const OFF = [
+  {k:'resign', title:'Resignation received via HRMS & LWD set', owner:'HR', db:'resign', off:0, desc:'Resignation date and the 30-day-notice last working day are taken from the HRMS record.'},
+  {k:'accept', title:'Resignation accepted by reporting manager', owner:'Manager', db:'resign', off:2, desc:'Manager accepts the resignation in HRMS; the acceptance date is recorded.'},
+  {k:'kt', title:'Knowledge-transfer plan agreed', owner:'Manager', off:-10, desc:'Handover owners, documents and pending work.'},
+  {k:'hrDisc', title:'HR discussion with the employee', owner:'HR', off:-2, rem:-2, remBase:'lwd', desc:'Reminder goes to HR 2 days before the last working day to hold the exit discussion.'},
+  {k:'itAccess', title:'Deactivate email & Slack, remove biometric access', owner:'IT', off:7, rem:1, remBase:'lwd', desc:'IT reminded after the employee leaves; all three must be completed within 1 week of leaving.'},
+  {k:'assets', title:'Company assets submitted (confirm with HR)', owner:'HR', off:2, rem:1, remBase:'lwd', desc:'After the last day, HR confirms laptop, ID card and accessories were handed in.'},
+  {k:'fnf', title:'Full & final settlement closed', owner:'Finance', off:30, rem:1, remBase:'lwd', desc:'Finance manager is reminded to close F&F within 30 days of the employee leaving.'},
+  {k:'letter', title:'Relieving & experience letter issued', owner:'HR', off:30, rem:15, remBase:'resign', desc:'HR is reminded 15 days after resignation; letters go out within 1 month of leaving.'}
+];
+const QUOTES = [
+  ['The only way to do great work is to love what you do.','Steve Jobs'],
+  ['Alone we can do so little; together we can do so much.','Helen Keller'],
+  ['Every new beginning comes from some other beginning’s end.','Seneca'],
+  ['Great things are done by a series of small things brought together.','Vincent van Gogh'],
+  ['The future depends on what you do today.','Mahatma Gandhi'],
+  ['Opportunities don’t happen. You create them.','Chris Grosser']
+];
+const LAPTOPS = ['MacBook Pro 14"','MacBook Air 13"','Dell Latitude 7440','Lenovo ThinkPad T14','HP EliteBook 840'];
+const REASONS = ['Better opportunity','Higher studies','Relocation','Personal reasons','Career change','Retirement','Termination','End of contract'];
+
+/* ============ state ============ */
+const KEY = 'oarding-hr-tracker-v3';
+const DEFAULT_SETTINGS = {
+  company:'Northwind Labs',
+  blurb:'Northwind Labs builds people-first software for modern teams — 800+ colleagues across 6 offices, one mission: make work feel lighter.',
+  website:'https://www.example.com', linkedin:'https://www.linkedin.com/company/example',
+  location:'Northwind HQ, 4th Floor, Tech Park Road, Bengaluru 560001', timing:'9:30 AM – 6:30 PM, Monday to Friday',
+  domain:'northwindlabs.com', hr:'People Team'
+};
+let S;
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function slug(n){ return n.toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/).join('.'); }
+function genPwd(){ const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%'; let p=''; const a=new Uint32Array(12); crypto.getRandomValues(a); a.forEach(x=>p+=c[x%c.length]); return p; }
+function defaultPlan(e){
+  return `Day 1 – Welcome, desk & laptop setup, meet the team, 1:1 with ${e.manager}\nDay 2 – Tools & access walkthrough, read team docs and onboarding material\nDay 3 – Shadow a teammate; understand ongoing projects and processes\nDay 4 – First small task with a buddy; review expectations\nDay 5 – Show & tell of the week, feedback chat, set 30-day goals`;
+}
+function mkOnb(o, doneKeys){
+  const e = Object.assign({id:uid(), location:'', timing:'', created:TODAY}, o);
+  e.tasks = {}; ONB.forEach(t => e.tasks[t.k] = {done: doneKeys.includes(t.k)});
+  e.data = {
+    itEmail:{email: slug(e.name)+'@'+S.settings.domain, pwd: genPwd()},
+    laptop:{model:LAPTOPS[Math.floor(Math.random()*LAPTOPS.length)], avail: doneKeys.includes('laptop') ? 'In stock' : 'Not checked', tag: doneKeys.includes('laptop') ? 'AST-'+(1000+Math.floor(Math.random()*900)) : ''},
+    plan:{roles:`Own day-to-day deliverables as ${e.designation} in ${e.team}; collaborate with ${e.manager} and peers; follow team processes and quality standards.`, text:defaultPlan(e)},
+    oneone:{when: e.doj + 'T11:00'},
+    quote: Math.floor(Math.random()*QUOTES.length)
+  };
+  return e;
+}
+function mkOff(o, doneKeys){
+  const e = Object.assign({id:uid(), created:TODAY}, o);
+  e.resignDate = e.resignDate || TODAY;
+  e.lwd = addDays(e.resignDate, NOTICE);           // auto from HRMS: resignation + 30-day notice
+  e.acceptDate = e.acceptDate || '';
+  e.tasks = {}; OFF.forEach(t => e.tasks[t.k] = {done: doneKeys.includes(t.k)});
+  e.checks = {email:doneKeys.includes('itAccess'), slack:doneKeys.includes('itAccess'), bio:doneKeys.includes('itAccess')};
+  e.notes = {};
+  return e;
+}
+function seed(){
+  S = {settings:{...DEFAULT_SETTINGS}, onb:[], off:[]};
+  const all = ['details','itEmail','laptop','mgrRemind','plan','oneone','welcome'];
+  S.onb = [
+    mkOnb({name:'Aarav Mehta', email:'aarav.mehta@gmail.com', phone:'+91 98200 11223', doj:addDays(TODAY,1), manager:'Priya Nair', designation:'Backend Engineer', team:'Engineering'}, ['details','itEmail','laptop','mgrRemind','plan']),
+    mkOnb({name:'Sofia Alvarez', email:'sofia.alvarez@outlook.com', phone:'+91 99001 44556', doj:addDays(TODAY,3), manager:'Daniel Okoye', designation:'Product Designer', team:'Design'}, ['details','itEmail']),
+    mkOnb({name:'Dev Malhotra', email:'dev.malhotra@gmail.com', phone:'+91 98111 20987', doj:addDays(TODAY,3), manager:'Priya Nair', designation:'DevOps Engineer', team:'Engineering'}, ['details']),
+    mkOnb({name:'Ananya Das', email:'ananya.das@gmail.com', phone:'+91 99887 65432', doj:addDays(TODAY,3), manager:'Anita Rao', designation:'Talent Recruiter', team:'People'}, ['details','itEmail']),
+    mkOnb({name:'Rohan Kapoor', email:'rohan.kapoor@gmail.com', phone:'+91 97311 78890', doj:addDays(TODAY,9), manager:'Meera Iyer', designation:'Sales Executive', team:'Sales'}, ['details']),
+    mkOnb({name:'Chloe Bennett', email:'chloe.bennett@yahoo.com', phone:'+91 98450 22110', doj:addDays(TODAY,16), manager:'Karan Shah', designation:'Data Analyst', team:'Analytics'}, ['details']),
+    mkOnb({name:'Imran Qureshi', email:'imran.q@gmail.com', phone:'+91 90080 33445', doj:addDays(TODAY,-3), manager:'Anita Rao', designation:'HR Generalist', team:'People'}, ['details','itEmail','laptop','mgrRemind','plan','welcome'])
+  ];
+  S.off = [
+    mkOff({name:'Neha Verma', email:'neha.verma@'+S.settings.domain, designation:'Senior QA Engineer', team:'Engineering', manager:'Priya Nair', doj:addDays(TODAY,-1140), resignDate:addDays(TODAY,-22), acceptDate:addDays(TODAY,-21), reason:'Better opportunity'}, ['resign','accept','kt']),
+    mkOff({name:'Tom Fischer', email:'tom.fischer@'+S.settings.domain, designation:'Account Manager', team:'Sales', manager:'Meera Iyer', doj:addDays(TODAY,-800), resignDate:addDays(TODAY,-32), acceptDate:addDays(TODAY,-31), reason:'Relocation'}, ['resign','accept','kt','hrDisc']),
+    mkOff({name:'Pooja Nair', email:'pooja.nair@'+S.settings.domain, designation:'UX Researcher', team:'Design', manager:'Daniel Okoye', doj:addDays(TODAY,-960), resignDate:addDays(TODAY,-22), acceptDate:addDays(TODAY,-20), reason:'Career change'}, ['resign','accept']),
+    mkOff({name:'Rahul Sen', email:'rahul.sen@'+S.settings.domain, designation:'Support Lead', team:'Operations', manager:'Anita Rao', doj:addDays(TODAY,-1500), resignDate:addDays(TODAY,-27), acceptDate:addDays(TODAY,-26), reason:'Personal reasons'}, ['resign','accept','kt']),
+    mkOff({name:'Kavya Rao', email:'kavya.rao@'+S.settings.domain, designation:'Content Strategist', team:'Marketing', manager:'Sneha Pillai', doj:addDays(TODAY,-420), resignDate:addDays(TODAY,-3), reason:'Higher studies'}, ['resign'])
+  ];
+  save();
+}
+/* ---- persistence: Supabase (Row Level Security: only emails in public.hr_users) ---- */
+const SB = (window.OARDING_CONFIG && window.supabase) ? window.supabase.createClient(OARDING_CONFIG.url, OARDING_CONFIG.key) : null;
+const snap = {onb:{}, off:{}};
+let saveTimer = null;
+S = {settings:{...DEFAULT_SETTINGS}, onb:[], off:[]};
+function setSync(state, msg){
+  const el = $('#syncState'); if(!el) return; el.style.display = '';
+  el.className = 'chip ' + (state === 'error' ? 'late' : state === 'saving' ? 'pending' : 'done');
+  el.textContent = state === 'error' ? '⚠ Not saved' : state === 'saving' ? '● Saving…' : '✓ Saved';
+  el.title = msg || '';
+}
+function clean(e){ const c = JSON.parse(JSON.stringify(e)); if(c.data && c.data.itEmail) c.data.itEmail.pwd = ''; return c; }  // never persist passwords
+function save(){ setSync('saving'); clearTimeout(saveTimer); saveTimer = setTimeout(syncNow, 500); }
+async function syncNow(){
+  if(!SB) return;
+  try{
+    const now = new Date().toISOString();
+    let r = await SB.from('settings').upsert({id:1, data:S.settings, updated_at:now}); if(r.error) throw r.error;
+    for(const [kind, tbl] of [['onb','joiners'], ['off','leavers']]){
+      const rows = S[kind].map(clean), ids = new Set(rows.map(x => x.id));
+      const changed = rows.filter(x => snap[kind][x.id] !== JSON.stringify(x));
+      if(changed.length){ r = await SB.from(tbl).upsert(changed.map(x => ({id:x.id, data:x, updated_at:now}))); if(r.error) throw r.error; changed.forEach(x => snap[kind][x.id] = JSON.stringify(x)); }
+      const gone = Object.keys(snap[kind]).filter(id => !ids.has(id));
+      if(gone.length){ r = await SB.from(tbl).delete().in('id', gone); if(r.error) throw r.error; gone.forEach(id => delete snap[kind][id]); }
+    }
+    setSync('saved');
+  }catch(err){ setSync('error', err.message || String(err)); toast('Could not save: ' + (err.message || err)); }
+}
+async function loadRemote(){
+  const me = await SB.from('hr_users').select('email').maybeSingle();
+  if(me.error) throw me.error;
+  if(!me.data) return false;                       // signed in but not on the allow-list
+  const [j, l, s] = await Promise.all([SB.from('joiners').select('data'), SB.from('leavers').select('data'), SB.from('settings').select('data').eq('id', 1).maybeSingle()]);
+  for(const r of [j, l, s]) if(r.error) throw r.error;
+  S = {settings:{...DEFAULT_SETTINGS, ...((s.data && s.data.data) || {})}, onb:j.data.map(x => x.data), off:l.data.map(x => x.data)};
+  S.onb.forEach(e => snap.onb[e.id] = JSON.stringify(clean(e)));
+  S.off.forEach(e => snap.off[e.id] = JSON.stringify(clean(e)));
+  return true;
+}
+function showAuth(msg){
+  $('#auth').style.display = ''; $('#scrim').classList.add('show'); $('#signoutBtn').style.display = 'none';
+  if(msg) $('#authMsg').textContent = msg;
+}
+async function boot(){
+  if(!SB){ $('#view').innerHTML = '<div class="card empty">Supabase is not configured (config.js).</div>'; return; }
+  const {data} = await SB.auth.getSession();
+  if(!data.session){ showAuth(); return; }
+  try{
+    const ok = await loadRemote();
+    if(!ok){ showAuth('You are signed in but not on the HR allow-list. Ask an admin to add your email, then sign in again.'); await SB.auth.signOut(); return; }
+    $('#auth').style.display = 'none'; $('#scrim').classList.remove('show'); $('#signoutBtn').style.display = ''; setSync('saved');
+    render();
+  }catch(err){ showAuth('Could not load data: ' + (err.message || err)); }
+}
+if(SB){
+  $('#authForm').onsubmit = async ev => { ev.preventDefault();
+    const {error} = await SB.auth.signInWithPassword({email:$('#a_email').value.trim(), password:$('#a_pwd').value});
+    if(error) $('#authMsg').textContent = error.message; else boot(); };
+  $('#a_signup').onclick = async () => {
+    const em = $('#a_email').value.trim(), pw = $('#a_pwd').value;
+    if(!em || pw.length < 8){ $('#authMsg').textContent = 'Enter your email and a password of at least 8 characters first.'; return; }
+    const {error} = await SB.auth.signUp({email:em, password:pw});
+    $('#authMsg').textContent = error ? error.message : 'Account created. Confirm via the email we sent (if asked), then sign in. An admin must also add your email to the allow-list.'; };
+}
+
+/* ============ derived ============ */
+const defs = k => k === 'onb' ? ONB : OFF;
+const anchor = (k,e) => k === 'onb' ? e.doj : e.lwd;
+const list = k => k === 'onb' ? S.onb : S.off;
+function dueOf(kind, e, t){ return addDays(t.db ? e[t.db==='resign'?'resignDate':'lwd'] : anchor(kind,e), t.off); }
+function remOf(kind, e, t){ return t.rem == null ? null : addDays(t.remBase==='resign' ? e.resignDate : e.lwd, t.rem); }
+function tenure(a, b){
+  const s = dt(a), n = dt(b); const m = (n.getFullYear()-s.getFullYear())*12 + n.getMonth()-s.getMonth() - (n.getDate() < s.getDate() ? 1 : 0);
+  if(m < 1) return Math.max(0, Math.round((n-s)/864e5)) + ' days';
+  const y = Math.floor(m/12), r = m % 12; return [y ? y+' yr' : '', r ? r+' mo' : ''].filter(Boolean).join(' ');
+}
+function allTasks(){
+  const out = [];
+  ['onb','off'].forEach(kind => list(kind).forEach(e => defs(kind).forEach(t => {
+    out.push({kind, e, t, done:e.tasks[t.k].done, due:dueOf(kind,e,t), rem:remOf(kind,e,t)});
+  })));
+  return out;
+}
+const isLate = x => !x.done && x.due < TODAY;
+const remDue = x => !x.done && x.rem && x.rem <= TODAY;
+const remChip = (d,done) => (!done && d && d <= TODAY) ? ' <span class="chip soft">🔔 Reminder due</span>' : '';
+function progress(kind, e){ const d = defs(kind); const n = d.filter(t => e.tasks[t.k].done).length; return {n, total:d.length, pct:Math.round(n/d.length*100)}; }
+
+/* ============ UI state ============ */
+let tab = 'dash', fDateType = 'All', hidePast = false, fTeam = 'All', fStatus = 'All', fKind = 'All', drawer = null;
+
+/* ============ render ============ */
+function statusChip(done, late){ return done ? '<span class="chip done">✓ Done</span>' : `<span class="chip pending">● Pending</span>${late?' <span class="chip late">Overdue</span>':''}`; }
+function ringSvg(p, color='#5b4bff'){
+  const r = 23, c = 2*Math.PI*r;
+  return `<div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="${r}" stroke="#e9e4f7" stroke-width="6" fill="none"/><circle cx="28" cy="28" r="${r}" stroke="${p===100?'#14915a':color}" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}"/></svg><span class="pc">${p}%</span></div>`;
+}
+function renderNav(){
+  const tabs = [['dash','Dashboard'],['onb','New Joiners'],['date','By Date'],['board','Task Board'],['off','Leavers']];
+  $('#nav').innerHTML = tabs.map(([k,l]) => `<button class="${tab===k?'on':''}" data-act="tab" data-v="${k}">${l}</button>`).join('');
+  $('#brandName').textContent = 'Oarding';
+}
+function render(){
+  renderNav();
+  $('#view').innerHTML = ({dash:vDash, onb:vOnb, date:vDate, board:vBoard, off:vOff})[tab]();
+  if(drawer) renderDrawer();
+}
+
+function vDash(){
+  const T = allTasks();
+  const pending = T.filter(x => !x.done), late = T.filter(isLate), done = T.length - pending.length;
+  const soon = S.onb.filter(e => diff(e.doj) >= 0 && diff(e.doj) <= 14);
+  const upcoming = [...S.onb].sort((a,b) => a.doj.localeCompare(b.doj));
+  const exits = [...S.off].sort((a,b) => a.lwd.localeCompare(b.lwd));
+  const hr = new Date().getHours();
+  const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  return `
+  <section class="hero">
+    <div class="hero-art"><span class="bob">${toon('joiner',150)}</span><span class="bob">${toon('hr',176)}</span><span class="bob">${toon('it',150)}</span></div>
+    ${floatIcon('cal','right:420px;top:26px')}${floatIcon('mail','right:330px;top:70px;animation-delay:-1.5s')}${floatIcon('star','right:36px;top:28px;animation-delay:-3s')}
+    <div class="eq">Onboarding <span>+</span> Offboarding <span>=</span> <b>Oarding</b></div>
+    <h1 class="serif" style="max-width:none;font-size:clamp(24px,3.2vw,36px);margin-bottom:20px">${greet}!</h1>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" style="background:#fff;color:var(--ink);box-shadow:none" data-act="newOnb">＋ New joiner</button><button class="btn ghost" data-act="newOff">＋ New exit</button></div>
+  </section>
+  <section class="card qcard"><div style="flex:none;position:relative;z-index:1">${teamToon('HR',84)}</div><div style="position:relative;z-index:1;flex:1"><div class="ql">✦ HR thought for today</div><div class="qt">${esc(HRQ[(dayNo() + qShift) % HRQ.length])}</div></div><button class="btn ghost sm" style="position:relative;z-index:1" data-act="nextQuote">Another →</button></section>
+  <section class="grid kpis">
+    <div class="card kpi"><div class="lab">Joining · next 14 days</div><b>${soon.length}</b><small>${S.onb.length} joiners tracked</small></div>
+    <div class="card kpi"><div class="lab">Tasks pending</div><b style="color:var(--pend)">${pending.length}</b><small>across all teams</small></div>
+    <div class="card kpi"><div class="lab">Overdue</div><b style="color:var(--late)">${late.length}</b><small>needs attention today</small></div>
+    <div class="card kpi"><div class="lab">Exit reminders due</div><b style="color:var(--ind)">${T.filter(remDue).length}</b><small>offboarding nudges to send</small></div>
+    <div class="card kpi"><div class="lab">Tasks done</div><b style="color:var(--done)">${done}</b><small>${T.length?Math.round(done/T.length*100):0}% of ${T.length} tasks</small></div>
+  </section>
+  <section class="grid two">
+    <div class="card">
+      <div class="sec-h"><div><h2>Joiner pipeline</h2><span class="muted" style="font-size:13px">Sorted by joining date</span></div><button class="btn ghost sm" data-act="tab" data-v="onb">View all</button></div>
+      ${upcoming.length ? upcoming.map(e => { const p = progress('onb',e), d = diff(e.doj);
+        return `<div class="row" data-act="open" data-kind="onb" data-id="${e.id}"><div class="avatar" style="background:${grad(e.name)}">${initials(e.name)}</div><div class="grow"><b>${esc(e.name)}</b><small>${esc(e.designation)} · ${esc(e.team)} · joins ${fmt(e.doj)}</small></div><span class="chip soft">${d<0?'Joined '+rel(d):rel(d)}</span>${ringSvg(p.pct)}</div>`; }).join('') : '<div class="empty">No joiners yet.</div>'}
+    </div>
+    <div class="card">
+      <h2>Pending by team</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:18px">Who is holding the baton</div>
+      ${TEAMS.map(tm => { const mine = T.filter(x => x.t.owner === tm), p = mine.filter(x => !x.done).length, pc = mine.length ? (mine.length-p)/mine.length*100 : 0;
+        return `<div class="teamrow"><div class="t"><span style="display:flex;align-items:center;gap:10px">${teamToon(tm,34)}<span class="own ${tm}">${tm}</span></span><span>${p} pending · ${mine.length-p} done</span></div><div class="bar"><span style="width:${pc}%;background:${TCOL[tm]}"></span></div></div>`; }).join('')}
+    </div>
+  </section>
+  <section class="card" style="margin-bottom:18px">
+    <h2>🔔 Offboarding reminders to send</h2><div class="muted" style="font-size:13px;margin-bottom:8px">Triggered by resignation / last-working-day dates; disappear once the task is Done</div>
+    ${T.filter(remDue).length ? T.filter(remDue).sort((a,b)=>a.rem.localeCompare(b.rem)).slice(0,8).map(x => `<div class="row" data-act="open" data-kind="off" data-id="${x.e.id}"><span class="own ${x.t.owner}">${x.t.owner}</span><div class="grow"><b>${esc(x.t.title)}</b><small>${esc(x.e.name)} · reminder from ${fmt(x.rem)} · deadline ${fmt(x.due)}</small></div><button class="btn ghost sm" data-act="toggle" data-kind="off" data-id="${x.e.id}" data-k="${x.t.k}">Mark done</button></div>`).join('') : '<div class="empty">No reminders waiting.</div>'}
+  </section>
+  <section class="grid two" style="margin-top:18px">
+    <div class="card">
+      <h2>Needs attention</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">Overdue tasks, oldest first</div>
+      ${late.length ? late.sort((a,b)=>a.due.localeCompare(b.due)).slice(0,6).map(x => `<div class="row" data-act="open" data-kind="${x.kind}" data-id="${x.e.id}"><span class="own ${x.t.owner}">${x.t.owner}</span><div class="grow"><b>${esc(x.t.title)}</b><small>${esc(x.e.name)} · was due ${fmt(x.due)}</small></div><button class="btn ghost sm" data-act="toggle" data-kind="${x.kind}" data-id="${x.e.id}" data-k="${x.t.k}">Mark done</button></div>`).join('') : `<div class="empty">${toon('party',110)}Nothing overdue — nice work, team!</div>`}
+    </div>
+    <div class="card">
+      <div class="sec-h"><h2>Leavers</h2><button class="btn ghost sm" data-act="tab" data-v="off">View all</button></div>
+      ${exits.length ? exits.map(e => { const p = progress('off',e), d = diff(e.lwd);
+        return `<div class="row" data-act="open" data-kind="off" data-id="${e.id}"><div class="avatar" style="background:${grad(e.name)}">${initials(e.name)}</div><div class="grow"><b>${esc(e.name)}</b><small>Last day ${fmt(e.lwd)} · ${rel(d)}</small></div>${ringSvg(p.pct,'#ec4899')}</div>`; }).join('') : '<div class="empty">No exits in progress.</div>'}
+    </div>
+  </section>`;
+}
+
+function vOnb(){
+  const items = [...S.onb].sort((a,b) => a.doj.localeCompare(b.doj));
+  return `<div class="sec-h"><div><h2>New joiners</h2><span class="muted" style="font-size:13px">From accepted offer to a great Day 1</span></div><div class="hdr-art">${toon('recruit',84)}${toon('joiner',92)}<button class="btn pri" data-act="newOnb">＋ New joiner</button></div></div>
+  <div class="legend" style="margin-bottom:14px">${ONB.map(t => `<span>${t.title.split(' ').slice(0,2).join(' ')}</span>`).join(' · ')}</div>
+  <div class="grid cards">${items.map(e => { const p = progress('onb',e), d = diff(e.doj);
+    return `<div class="card jc" data-act="open" data-kind="onb" data-id="${e.id}">
+      <div class="head"><div class="avatar" style="background:${grad(e.name)}">${initials(e.name)}</div><div class="grow"><b>${esc(e.name)}</b><span class="muted" style="font-size:13px">${esc(e.designation)}</span></div>${ringSvg(p.pct)}</div>
+      <div class="meta"><div><span>Joining</span>${fmt(e.doj)}</div><div><span>Countdown</span>${d<0?'Joined '+rel(d):rel(d)}</div><div><span>Team</span>${esc(e.team)}</div><div><span>Manager</span>${esc(e.manager)}</div></div>
+      <div class="steps" title="${p.n} of ${p.total} tasks done">${ONB.map(t => `<i class="${e.tasks[t.k].done?'d':''}" title="${esc(t.title)}"></i>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px"><span class="muted">${p.n}/${p.total} tasks</span>${p.n===p.total?'<span class="chip done">✓ Ready</span>':'<span class="chip pending">● Pending '+(p.total-p.n)+'</span>'}</div>
+    </div>`; }).join('') || '<div class="card empty">Nobody here yet — add the first joiner.</div>'}</div>`;
+}
+
+function vOff(){
+  const items = [...S.off].sort((a,b) => a.lwd.localeCompare(b.lwd));
+  return `<div class="sec-h"><div><h2>Leavers</h2><span class="muted" style="font-size:13px">A graceful exit: handover, clearance, closure</span></div><div class="hdr-art">${toon('leaver',92)}<button class="btn pri" data-act="newOff">＋ New exit</button></div></div>
+  <div class="grid cards">${items.map(e => { const p = progress('off',e), d = diff(e.lwd);
+    return `<div class="card jc" data-act="open" data-kind="off" data-id="${e.id}">
+      <div class="head"><div class="avatar" style="background:${grad(e.name)}">${initials(e.name)}</div><div class="grow"><b>${esc(e.name)}</b><span class="muted" style="font-size:13px">${esc(e.designation)}</span></div>${ringSvg(p.pct,'#ec4899')}</div>
+      <div class="meta"><div><span>Resigned (HRMS)</span>${fmt(e.resignDate)}</div><div><span>Last working day</span>${fmt(e.lwd)}</div><div><span>Accepted by manager</span>${e.acceptDate?fmt(e.acceptDate):'Awaiting'}</div><div><span>Tenure</span>${tenure(e.doj,e.lwd)}</div><div><span>Reason</span>${esc(e.reason)}</div><div><span>Countdown</span>${d<0?'Left '+rel(d):rel(d)}</div></div>
+      <div class="steps">${OFF.map(t => `<i class="${e.tasks[t.k].done?'d':''}" title="${esc(t.title)}"></i>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px"><span class="muted">${p.n}/${p.total} tasks</span>${p.n===p.total?'<span class="chip done">✓ Closed</span>':'<span class="chip pending">● Pending '+(p.total-p.n)+'</span>'}</div>
+    </div>`; }).join('') || '<div class="card empty">No exits in progress.</div>'}</div>`;
+}
+
+function vDate(){
+  let ev = [];
+  S.onb.forEach(e => ev.push({date:e.doj, type:'join', kind:'onb', e}));
+  S.off.forEach(e => ev.push({date:e.lwd, type:'leave', kind:'off', e}));
+  if(fDateType !== 'All') ev = ev.filter(x => x.type === (fDateType === 'Joining' ? 'join' : 'leave'));
+  if(hidePast) ev = ev.filter(x => x.date >= TODAY);
+  const groups = {}; ev.forEach(x => (groups[x.date] = groups[x.date] || []).push(x));
+  const dates = Object.keys(groups).sort();
+  const pill = (cur, v, act) => `<button class="pill ${cur===v?'on':''}" data-act="${act}" data-v="${v}">${v}</button>`;
+  return `<div class="sec-h"><div><h2>Date-wise view</h2><span class="muted" style="font-size:13px">Who joins and who leaves, day by day</span></div></div>
+  <div class="filters">${['All','Joining','Leaving'].map(v => pill(fDateType, v, 'fDateType')).join('')}<button class="pill ${hidePast?'on':''}" data-act="fPast">Hide past dates</button></div>
+  ${dates.map(d => {
+    const g = groups[d], j = g.filter(x => x.type === 'join'), l = g.filter(x => x.type === 'leave'), n = diff(d);
+    const [dd, mm] = dt(d).toLocaleDateString('en-GB', {day:'numeric', month:'short'}).split(' ');
+    const notes = [];
+    if(j.length > 1) notes.push(`👥 ${j.length} joiners on this day → prepare ${j.length} laptops and ${j.length} email IDs`);
+    if(l.length > 1) notes.push(`📦 ${l.length} exits on this day → ${l.length} accounts to deactivate and asset returns to collect`);
+    return `<div class="card datecard" style="margin-bottom:14px;${n<0?'opacity:.7':''}">
+      <div class="dateblock ${n===0?'today':''}"><b>${dd}</b><span>${mm}</span><small>${dt(d).toLocaleDateString('en-GB',{weekday:'short'})}</small></div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+          ${j.length?`<span class="chip soft">🟣 ${j.length} joining</span>`:''}${l.length?`<span class="chip" style="background:#ffe4f1;color:#c2185b">🔴 ${l.length} leaving</span>`:''}
+          <span class="muted" style="font-size:12.5px;font-weight:600">${rel(n)}</span>
+        </div>
+        ${notes.map(t => `<div class="note2">${t}</div>`).join('')}
+        ${g.map(x => { const p = progress(x.kind, x.e);
+          return `<div class="row" data-act="open" data-kind="${x.kind}" data-id="${x.e.id}"><div class="avatar" style="background:${grad(x.e.name)};width:38px;height:38px;font-size:13px">${initials(x.e.name)}</div><div class="grow"><b>${esc(x.e.name)}</b><small>${esc(x.e.designation)} · ${esc(x.e.team)} · ${x.type==='join'?'Joining':'Last day'}</small></div>${ringSvg(p.pct, x.type==='join'?'#5b4bff':'#ec4899')}</div>`; }).join('')}
+      </div></div>`; }).join('') || '<div class="card empty">Nothing on the calendar for these filters.</div>'}`;
+}
+
+function vBoard(){
+  let rows = allTasks();
+  if(fTeam !== 'All') rows = rows.filter(x => x.t.owner === fTeam);
+  if(fStatus !== 'All') rows = rows.filter(x => (fStatus === 'Done') === x.done);
+  if(fKind !== 'All') rows = rows.filter(x => x.kind === fKind);
+  rows.sort((a,b) => (a.done - b.done) || a.due.localeCompare(b.due));
+  const pill = (cur, v, act) => `<button class="pill ${cur===v?'on':''}" data-act="${act}" data-v="${v}">${v}</button>`;
+  return `<div class="sec-h"><div><h2>Task board</h2><span class="muted" style="font-size:13px">Each team’s queue. IT, HR, Manager and Recruitment can filter to their own work.</span></div><div class="tgroup">${TEAMS.map(t => teamToon(t,46)).join('')}</div></div>
+  <div class="filters">
+    <b style="font-size:12px" class="muted">TEAM</b>${['All',...TEAMS].map(v => pill(fTeam,v,'fTeam')).join('')}
+    <b style="font-size:12px;margin-left:10px" class="muted">STATUS</b>${['All','Pending','Done'].map(v => pill(fStatus,v,'fStatus')).join('')}
+    <b style="font-size:12px;margin-left:10px" class="muted">TYPE</b>${[['All','All'],['onb','Onboarding'],['off','Offboarding']].map(([v,l]) => `<button class="pill ${fKind===v?'on':''}" data-act="fKind" data-v="${v}">${l}</button>`).join('')}
+  </div>
+  <div class="card tablewrap" style="padding:10px"><table><thead><tr><th>Task</th><th>Employee</th><th>Owner</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.map(x => `<tr class="tr" data-act="open" data-kind="${x.kind}" data-id="${x.e.id}"><td><b>${esc(x.t.title)}</b><div class="muted" style="font-size:12px">${x.kind==='onb'?'Onboarding':'Offboarding'}</div></td><td>${esc(x.e.name)}</td><td><span class="own ${x.t.owner}">${x.t.owner}</span></td><td>${fmt(x.due)}</td><td>${statusChip(x.done,isLate(x))}</td><td><button class="btn ghost sm" data-act="toggle" data-kind="${x.kind}" data-id="${x.e.id}" data-k="${x.t.k}">${x.done?'Undo':'Mark done'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No tasks match these filters.</td></tr>'}
+  </tbody></table></div>`;
+}
+
+/* ============ drawer ============ */
+function onbDoc(e){
+  const s = S.settings, first = e.name.split(' ')[0], q = QUOTES[e.data.quote % QUOTES.length];
+  const mgrMsg = `Subject: ${e.name} joins your team on ${fmt(e.doj)}
+
+Hi ${e.manager},
+
+A quick reminder that ${e.name} (${e.designation}, ${e.team}) is joining your team on ${fmtLong(e.doj)}.
+
+Please make sure you have:
+ • A clear plan for their first week (roles, responsibilities, Day 1–5 schedule) – added to the tracker
+ • A 1:1 discussion scheduled with ${first} on the joining day (${new Date(e.data.oneone.when||e.doj+'T11:00').toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})})
+ • A buddy / desk neighbour introduced to ${first}
+
+Joiner contact: ${e.phone} · ${e.email}
+
+Thanks,
+${s.hr}, ${s.company}`;
+  const welcome = `Subject: Welcome to ${s.company}, ${first}! Here’s what your first day looks like
+
+Hi ${first},
+
+“${q[0]}” — ${q[1]}
+
+Congratulations and welcome to ${s.company}! We’re delighted that you’re joining us as ${e.designation} in the ${e.team} team, and we can’t wait to see what you’ll build with us.
+
+YOUR FIRST DAY
+ • Date: ${fmtLong(e.doj)}
+ • Reporting time: ${s.timing.match(/\d{1,2}[:.]\d{2}\s?[AP]M/i)?.[0] || '9:30 AM'}
+ • Location: ${e.location || s.location}
+ • Work timing: ${e.timing || s.timing}
+ • Reporting manager: ${e.manager}
+
+HOW THE DAY WILL FLOW
+ • Arrival & welcome from the People team
+ • Laptop and official email handover by IT
+ • 1:1 introduction with ${e.manager}
+ • Team lunch & office tour
+ • Company orientation and your Week-1 plan walkthrough
+
+ABOUT US
+${s.blurb}
+ • Website: ${s.website}
+ • LinkedIn: ${s.linkedin}
+
+Please carry a government photo ID and your signed documents. Your official email ID and credentials will be handed over securely by IT on Day 1.
+
+See you soon!
+${s.hr}
+${s.company}`;
+  return {mgrMsg, welcome};
+}
+
+function offMsg(e,k){
+  const s = S.settings, sign = `\n\nThanks,\n${s.hr}, ${s.company}`;
+  const m = {
+    hrDisc:`To: HR team\nSubject: Reminder – HR discussion with ${e.name} before last day (${fmt(e.lwd)})\n\nHi team,\n\n${e.name} (${e.designation}, ${e.team}) leaves in 2 days – last working day ${fmtLong(e.lwd)}. Please hold the HR discussion covering feedback, reason for leaving (${e.reason}) and rehire eligibility.\n\nTenure: ${tenure(e.doj,e.lwd)} · Resigned ${fmt(e.resignDate)} · Manager: ${e.manager}${sign}`,
+    itAccess:`To: IT team\nSubject: Offboarding – deactivate access for ${e.name} (left ${fmt(e.lwd)})\n\nHi IT team,\n\n${e.name} left on ${fmt(e.lwd)}. Please complete by ${fmt(addDays(e.lwd,7))} (within 1 week):\n • Deactivate official email ID (${e.email})\n • Deactivate Slack account\n • Remove biometric / building access\n\nPlease tick each item on the dashboard and mark the task Done.${sign}`,
+    assets:`To: HR team\nSubject: Confirm company assets submitted by ${e.name}\n\nHi team,\n\n${e.name} left on ${fmt(e.lwd)}. Please confirm whether the laptop, ID card, access card and accessories have been submitted, and update the dashboard (Done / Pending).${sign}`,
+    fnf:`To: Finance Manager\nSubject: Close full & final settlement for ${e.name} by ${fmt(addDays(e.lwd,30))}\n\nHi,\n\n${e.name} (${e.designation}, ${e.team}) left on ${fmt(e.lwd)}. Please close the full & final settlement within 30 days of leaving – i.e. by ${fmt(addDays(e.lwd,30))} – including leave encashment, notice recovery and deductions.${sign}`,
+    letter:`To: HR team\nSubject: Issue relieving & experience letter – ${e.name}\n\nHi team,\n\n${e.name} resigned on ${fmt(e.resignDate)} (last working day ${fmt(e.lwd)}). Please prepare and issue the relieving and experience letters within 1 month of leaving – by ${fmt(addDays(e.lwd,30))}. Tenure to mention: ${fmt(e.doj)} to ${fmt(e.lwd)} (${tenure(e.doj,e.lwd)}).${sign}`
+  };
+  return m[k] || '';
+}
+function renderDrawer(){
+  const {kind, id} = drawer, e = list(kind).find(x => x.id === id);
+  if(!e){ closeAll(); return; }
+  const p = progress(kind, e), isOn = kind === 'onb', ds = defs(kind);
+  const docs = isOn ? onbDoc(e) : null;
+  const facts = isOn
+    ? [['Name',e.name],['Official email ID',e.data.itEmail.email],['Personal email',e.email],['Contact number',e.phone],['Date of joining',fmtLong(e.doj)],['Reporting manager',e.manager],['Designation',e.designation],['Team joining',e.team],['Office location',e.location || S.settings.location],['Work timing',e.timing || S.settings.timing]]
+    : [['Name',e.name],['Official email',e.email],['Designation',e.designation],['Team',e.team],['Reporting manager',e.manager],['Date of joining',fmt(e.doj)],['Tenure in org',tenure(e.doj,e.lwd)],['Resignation submitted (HRMS)',fmt(e.resignDate)],['Accepted by manager',e.acceptDate?fmt(e.acceptDate):'Awaiting acceptance'],['Notice period',NOTICE+' days'],['Last working day (auto from HRMS)',fmtLong(e.lwd)],['Reason for leaving',e.reason]];
+  const body = t => {
+    const d = e.data, f = (g,fld,v,ph='') => `data-g="${g}" data-f="${fld}" value="${esc(v)}" placeholder="${ph}"`;
+    if(!isOn){
+      const msg = offMsg(e,t.k); let x = '';
+      if(t.k==='resign') x = `<div class="brief"><div class="t">🧾 HRMS record</div><div><b>Resignation submitted</b>${fmt(e.resignDate)}</div><div><b>Notice period</b>${NOTICE} days</div><div><b>Last working day (auto)</b>${fmt(e.lwd)}</div><div><b>Tenure</b>${tenure(e.doj,e.lwd)}</div><div><b>Reason</b>${esc(e.reason)}</div></div>`;
+      if(t.k==='accept') x = `<div class="form" style="margin:0 0 10px"><label class="f">Date accepted by ${esc(e.manager)}<input type="date" data-field="acceptDate" min="${e.resignDate}" value="${e.acceptDate}"></label></div>`;
+      if(t.k==='itAccess') x = `<div style="display:grid;gap:8px;margin-bottom:10px">${[['email','Official email ID deactivated'],['slack','Slack account deactivated'],['bio','Biometric access removed']].map(([c,l]) => `<label style="display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600"><input type="checkbox" data-chk="${c}" ${e.checks[c]?'checked':''} style="width:18px;height:18px"> ${l}</label>`).join('')}<div class="muted" style="font-size:12px">Ticking all three marks the task Done automatically.</div></div>`;
+      if(msg) x += `<textarea readonly rows="8" class="in2 mono" style="font-size:12.5px">${esc(msg)}</textarea><div class="actions"><button class="btn ghost sm" data-act="copyOff" data-k="${t.k}">Copy reminder</button></div>`;
+      return `<div class="panel">${x}<label class="f" style="margin-top:10px">Notes<input data-notes="${t.k}" value="${esc(e.notes[t.k]||'')}" placeholder="Add a note (e.g. ticket no., date completed)"></label></div>`;
+    }
+    switch(t.k){
+      case 'details': return `<div class="panel muted" style="font-size:13px">Entered by Recruitment on ${fmt(e.created)}. All downstream tasks (IT, manager, HR) read from this record.</div>`;
+      case 'itEmail': return `
+        <div class="brief"><div class="t">📨 Auto-shared with IT from Recruitment’s record</div>
+          <div><b>Name</b>${esc(e.name)}</div><div><b>Joining</b>${fmt(e.doj)}</div>
+          <div><b>Personal email</b>${esc(e.email)}</div><div><b>Contact</b>${esc(e.phone)}</div>
+          <div><b>Designation</b>${esc(e.designation)}</div><div><b>Team / Manager</b>${esc(e.team)} / ${esc(e.manager)}</div></div>
+        <div class="panel"><div class="form">
+          <label class="f">Official email ID<input ${f('itEmail','email',d.itEmail.email)}></label>
+          <label class="f">Temporary password<input id="pwd-${e.id}" type="password" ${f('itEmail','pwd',d.itEmail.pwd)} class="mono"></label></div>
+          <div class="actions"><button class="btn ghost sm" data-act="genEmail">↻ Regenerate from name</button><button class="btn ghost sm" data-act="genPwd">🔑 New password</button><button class="btn ghost sm" data-act="showPwd">👁 Show / hide</button><button class="btn ghost sm" data-act="copyCreds">Copy credentials</button></div>
+          <div class="muted" style="font-size:12px;margin-top:8px">Use a one-time temporary password and force a reset at first login. Do not reuse real passwords in this prototype.</div></div>`;
+      case 'laptop': return `<div class="panel"><div class="form">
+          <label class="f">Laptop model<select data-g="laptop" data-f="model">${LAPTOPS.map(m => `<option ${m===d.laptop.model?'selected':''}>${m}</option>`).join('')}</select></label>
+          <label class="f">Availability<select data-g="laptop" data-f="avail">${['Not checked','In stock','Out of stock – procurement raised'].map(m => `<option ${m===d.laptop.avail?'selected':''}>${m}</option>`).join('')}</select></label>
+          <label class="f full">Asset tag<input ${f('laptop','tag',d.laptop.tag,'e.g. AST-1042')}></label></div></div>`;
+      case 'mgrRemind': return `<div class="panel"><div class="muted" style="font-size:12.5px;margin-bottom:8px">Reminder to <b>${esc(e.manager)}</b> — joiner details auto-filled.</div><textarea readonly rows="11" class="in2 mono" style="font-size:12.5px">${esc(docs.mgrMsg)}</textarea><div class="actions"><button class="btn ghost sm" data-act="copy" data-v="mgr">Copy reminder</button></div></div>`;
+      case 'plan': return `<div class="panel"><div class="form">
+          <label class="f full">Roles & responsibilities<textarea data-g="plan" data-f="roles" rows="3">${esc(d.plan.roles)}</textarea></label>
+          <label class="f full">Week-1 plan<textarea data-g="plan" data-f="text" rows="6">${esc(d.plan.text)}</textarea></label></div></div>`;
+      case 'oneone': return `<div class="panel"><div class="form"><label class="f">1:1 with ${esc(e.manager)} — date & time<input type="datetime-local" data-g="oneone" data-f="when" value="${esc(d.oneone.when)}"></label></div></div>`;
+      case 'welcome': return `<div class="panel"><textarea readonly rows="22" class="in2 mono" style="font-size:12.5px">${esc(docs.welcome)}</textarea><div class="actions"><button class="btn ghost sm" data-act="copy" data-v="welcome">Copy email</button><button class="btn ghost sm" data-act="quote">🔀 Different quote</button></div><div class="muted" style="font-size:12px;margin-top:8px">Edit company name, links and timings under ⚙ Settings. Send it from your mail client, then mark the task Done.</div></div>`;
+    }
+    return '';
+  };
+  $('#drawer').innerHTML = `
+    <div class="dhead"><div class="avatar" style="background:${grad(e.name)};width:56px;height:56px">${initials(e.name)}</div><div class="grow"><h2>${esc(e.name)}</h2><span class="muted">${esc(e.designation)} · ${esc(e.team)} · ${isOn?'Joins '+fmt(e.doj):'Leaves '+fmt(e.lwd)}</span></div>${ringSvg(p.pct, isOn?'#5b4bff':'#ec4899')}<button class="iconbtn" data-act="closeAll">✕</button></div>
+    <div class="facts">${facts.map(([a,b]) => `<div><span>${a}</span>${esc(b)}</div>`).join('')}</div>
+    <h3 style="font-size:19px;margin-bottom:4px">${isOn?'Onboarding journey':'Offboarding checklist'} <span class="chip ${p.n===p.total?'done':'pending'}" style="vertical-align:middle">${p.n===p.total?'✓ Done':'● '+(p.total-p.n)+' Pending'}</span></h3>
+    ${ds.map(t => { const done = e.tasks[t.k].done, due = dueOf(kind,e,t), late = !done && due < TODAY, rm = remOf(kind,e,t);
+      return `<div class="task"><div class="dot ${done?'d':''}">${done?'✓':''}</div>${teamToon(t.owner,40)}<div class="body"><div class="tt"><b>${t.title}</b><span class="own ${t.owner}">${t.owner}</span>${statusChip(done,late)}${remChip(rm,done)}</div><p class="desc">${rm?'Reminder '+fmt(rm)+' · Deadline ':'Due '}${fmt(due)} · ${t.desc}</p>${body(t)}</div><button class="btn sm togg ${done?'ghost':'pri'}" data-act="toggle" data-kind="${kind}" data-id="${e.id}" data-k="${t.k}">${done?'Mark pending':'Mark done'}</button></div>`; }).join('')}
+    <div style="margin-top:22px"><button class="btn danger sm" data-act="delete">Remove this record</button></div>`;
+}
+
+/* ============ modals ============ */
+function openModal(html){ $('#modal').innerHTML = html; $('#modal').classList.add('show'); $('#scrim').classList.add('show'); }
+function closeAll(){ drawer = null; $('#drawer').classList.remove('show'); $('#modal').classList.remove('show'); $('#scrim').classList.remove('show'); }
+function openDrawer(kind,id){ drawer = {kind,id}; renderDrawer(); $('#drawer').classList.add('show'); $('#scrim').classList.add('show'); }
+const fld = (id,label,type='text',extra='',cls='') => `<label class="f ${cls}">${label}<input id="${id}" type="${type}" ${extra}></label>`;
+function onbForm(){
+  openModal(`<h2 class="serif">New joiner</h2><p class="muted" style="font-size:13px">Recruitment: enter details once the offer is accepted. IT, the manager and HR are fed automatically.</p>
+  <form id="frm" class="form">
+    ${fld('n_name','Full name','text','required')}${fld('n_email','Personal email ID','email','required')}
+    ${fld('n_phone','Contact number','tel','required')}${fld('n_doj','Date of joining','date',`required min="${TODAY}" value="${addDays(TODAY,14)}"`)}
+    ${fld('n_mgr','Reporting manager','text','required')}${fld('n_des','Designation','text','required')}
+    ${fld('n_team','Team joining','text','required','full')}
+    <div class="full" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Save & notify IT</button></div>
+  </form>`);
+  $('#frm').onsubmit = ev => { ev.preventDefault();
+    const e = mkOnb({name:$('#n_name').value.trim(), email:$('#n_email').value.trim(), phone:$('#n_phone').value.trim(), doj:$('#n_doj').value, manager:$('#n_mgr').value.trim(), designation:$('#n_des').value.trim(), team:$('#n_team').value.trim()}, ['details']);
+    S.onb.push(e); save(); closeAll(); tab = 'onb'; render(); toast(`${e.name} added — IT brief created automatically`); openDrawer('onb', e.id); };
+}
+function offForm(){
+  openModal(`<h2 class="serif">New exit · HRMS resignation</h2><p class="muted" style="font-size:13px">Enter what the employee submitted in the HRMS. The last working day is calculated automatically (resignation date + ${NOTICE}-day notice) and tenure from the joining date.</p>
+  <form id="frm" class="form">
+    ${fld('o_name','Employee name','text','required')}${fld('o_email','Official email','email','required')}
+    ${fld('o_des','Designation','text','required')}${fld('o_team','Team','text','required')}
+    ${fld('o_mgr','Reporting manager','text','required')}${fld('o_doj','Date of joining','date',`required max="${TODAY}"`)}
+    ${fld('o_res','Resignation submitted on (HRMS)','date',`required max="${TODAY}" value="${TODAY}"`)}${fld('o_acc','Accepted by manager on (blank = pending)','date')}
+    <label class="f full">Reason for leaving<select id="o_reason">${REASONS.map(r => `<option>${r}</option>`).join('')}</select></label>
+    <div class="full brief" style="margin:0"><div><b>Last working day (auto)</b><span id="o_lwd">—</span></div><div><b>Tenure</b><span id="o_ten">—</span></div></div>
+    <div class="full" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Start offboarding</button></div>
+  </form>`);
+  const calc = () => { const r = $('#o_res').value, d = $('#o_doj').value;
+    if(r){ $('#o_lwd').textContent = fmt(addDays(r, NOTICE)); if(d) $('#o_ten').textContent = tenure(d, addDays(r, NOTICE)); } };
+  $('#o_res').oninput = calc; $('#o_doj').oninput = calc; calc();
+  $('#frm').onsubmit = ev => { ev.preventDefault();
+    const acc = $('#o_acc').value;
+    const e = mkOff({name:$('#o_name').value.trim(), email:$('#o_email').value.trim(), designation:$('#o_des').value.trim(), team:$('#o_team').value.trim(), manager:$('#o_mgr').value.trim(), doj:$('#o_doj').value, resignDate:$('#o_res').value, acceptDate:acc, reason:$('#o_reason').value}, acc ? ['resign','accept'] : ['resign']);
+    S.off.push(e); save(); closeAll(); tab = 'off'; render(); toast(`Offboarding started — LWD ${fmt(e.lwd)}`); openDrawer('off', e.id); };
+}
+function settingsForm(){
+  const s = S.settings;
+  openModal(`<h2 class="serif">Company settings</h2><p class="muted" style="font-size:13px">Used in the welcome email, manager reminders and generated email IDs.</p>
+  <form id="frm" class="form">
+    ${fld('s_company','Company name','text',`value="${esc(s.company)}"`)}${fld('s_hr','Sign-off (HR team / name)','text',`value="${esc(s.hr)}"`)}
+    <label class="f full">Company details<textarea id="s_blurb" rows="3">${esc(s.blurb)}</textarea></label>
+    ${fld('s_web','Website','url',`value="${esc(s.website)}"`)}${fld('s_li','LinkedIn page','url',`value="${esc(s.linkedin)}"`)}
+    ${fld('s_loc','Office location','text',`value="${esc(s.location)}"`,'full')}
+    ${fld('s_time','Work timing','text',`value="${esc(s.timing)}"`)}${fld('s_dom','Email domain','text',`value="${esc(s.domain)}"`)}
+    <div class="full" style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><button type="button" class="btn danger" data-act="reset">Load sample data (replaces all)</button><span style="display:flex;gap:10px"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Save</button></span></div>
+  </form>`);
+  $('#frm').onsubmit = ev => { ev.preventDefault();
+    Object.assign(S.settings, {company:$('#s_company').value, hr:$('#s_hr').value, blurb:$('#s_blurb').value, website:$('#s_web').value, linkedin:$('#s_li').value, location:$('#s_loc').value, timing:$('#s_time').value, domain:$('#s_dom').value});
+    save(); closeAll(); render(); toast('Settings saved'); };
+}
+let tt;
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
+async function copyText(txt, label){
+  try{ await navigator.clipboard.writeText(txt); toast(label + ' copied'); }
+  catch(err){ toast('Copy blocked — select the text and copy manually'); }
+}
+
+/* ============ events ============ */
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]'); if(!el) return;
+  const a = el.dataset.act, D = el.dataset;
+  if(a === 'toggle'){
+    ev.stopPropagation();
+    const e = list(D.kind).find(x => x.id === D.id), t = e.tasks[D.k];
+    t.done = !t.done;
+    if(D.kind === 'off'){ if(D.k === 'accept' && t.done && !e.acceptDate) e.acceptDate = TODAY; if(D.k === 'itAccess') e.checks = {email:t.done, slack:t.done, bio:t.done}; }
+    save(); render();
+    toast(t.done ? 'Marked Done ✓' : 'Marked Pending'); return;
+  }
+  const cur = drawer && list(drawer.kind).find(x => x.id === drawer.id);
+  switch(a){
+    case 'tab': tab = D.v; closeAll(); render(); break;
+    case 'fTeam': fTeam = D.v; render(); break;
+    case 'fStatus': fStatus = D.v; render(); break;
+    case 'fKind': fKind = D.v; render(); break;
+    case 'fDateType': fDateType = D.v; render(); break;
+    case 'fPast': hidePast = !hidePast; render(); break;
+    case 'open': openDrawer(D.kind, D.id); break;
+    case 'newOnb': onbForm(); break;
+    case 'newOff': offForm(); break;
+    case 'settings': settingsForm(); break;
+    case 'closeAll': closeAll(); break;
+    case 'reset': if(el.dataset.sure){ seed(); closeAll(); render(); toast('Replaced with sample data'); } else { el.dataset.sure = 1; el.textContent = 'Click again: this DELETES all real data'; } break;
+    case 'signout': SB.auth.signOut().then(() => location.reload()); break;
+    case 'delete': if(cur){ if(el.dataset.sure){ S[drawer.kind].splice(S[drawer.kind].indexOf(cur),1); save(); closeAll(); render(); toast('Record removed'); } else { el.dataset.sure = 1; el.textContent = 'Click again to confirm removal'; } } break;
+    case 'genEmail': cur.data.itEmail.email = slug(cur.name)+'@'+S.settings.domain; save(); renderDrawer(); break;
+    case 'genPwd': cur.data.itEmail.pwd = genPwd(); save(); renderDrawer(); break;
+    case 'showPwd': { const i = $('#pwd-'+cur.id); i.type = i.type === 'password' ? 'text' : 'password'; break; }
+    case 'copyCreds': copyText(`Email: ${cur.data.itEmail.email}\nTemporary password: ${cur.data.itEmail.pwd}`, 'Credentials'); break;
+    case 'copy': copyText(onbDoc(cur)[D.v === 'mgr' ? 'mgrMsg' : 'welcome'], D.v === 'mgr' ? 'Reminder' : 'Welcome email'); break;
+    case 'nextQuote': qShift++; render(); break;
+    case 'copyOff': copyText(offMsg(cur, D.k), 'Reminder'); break;
+    case 'quote': cur.data.quote = (cur.data.quote + 1) % QUOTES.length; save(); renderDrawer(); break;
+  }
+});
+document.addEventListener('input', ev => {
+  const el = ev.target, e = drawer && list(drawer.kind).find(x => x.id === drawer.id); if(!e) return;
+  if(el.dataset.g){ e.data[el.dataset.g][el.dataset.f] = el.value; save(); }
+  else if(el.dataset.notes){ e.notes[el.dataset.notes] = el.value; save(); }
+});
+document.addEventListener('change', ev => {   // refresh previews that depend on edited fields
+  const el = ev.target, e0 = drawer && list(drawer.kind).find(x => x.id === drawer.id);
+  if(e0 && el.dataset.field){ e0[el.dataset.field] = el.value; e0.tasks.accept.done = !!el.value; save(); render(); return; }
+  if(e0 && el.dataset.chk){ e0.checks[el.dataset.chk] = el.checked; e0.tasks.itAccess.done = Object.values(e0.checks).every(Boolean); save(); render(); return; }
+  if(drawer && el.dataset.g){ const y = $('#drawer').scrollTop; renderDrawer(); $('#drawer').scrollTop = y; render_bg(); }
+});
+function render_bg(){ $('#view').innerHTML = ({dash:vDash, onb:vOnb, date:vDate, board:vBoard, off:vOff})[tab](); }
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && $('#auth').style.display === 'none') closeAll(); });
+boot();
+</script>
+</body>
+</html>
