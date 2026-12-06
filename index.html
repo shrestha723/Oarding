@@ -369,13 +369,13 @@ function seed(){
   S = {settings:{...DEFAULT_SETTINGS}, onb:[], off:[]};
   const all = ['details','itEmail','laptop','mgrRemind','plan','oneone','welcome'];
   S.onb = [
-    mkOnb({name:'Aarav Mehta', email:'aarav.mehta@gmail.com', phone:'+91 98200 11223', doj:addDays(TODAY,1), manager:'Priya Nair', designation:'Backend Engineer', team:'Engineering'}, ['details','itEmail','laptop','mgrRemind','plan']),
-    mkOnb({name:'Sofia Alvarez', email:'sofia.alvarez@outlook.com', phone:'+91 99001 44556', doj:addDays(TODAY,3), manager:'Daniel Okoye', designation:'Product Designer', team:'Design'}, ['details','itEmail']),
-    mkOnb({name:'Dev Malhotra', email:'dev.malhotra@gmail.com', phone:'+91 98111 20987', doj:addDays(TODAY,3), manager:'Priya Nair', designation:'DevOps Engineer', team:'Engineering'}, ['details']),
-    mkOnb({name:'Ananya Das', email:'ananya.das@gmail.com', phone:'+91 99887 65432', doj:addDays(TODAY,3), manager:'Anita Rao', designation:'Talent Recruiter', team:'People'}, ['details','itEmail']),
+    mkOnb({name:'Aarav Mehta', email:'aarav.mehta@gmail.com', phone:'+91 98200 11223', doj:addDays(TODAY,2), manager:'Priya Nair', designation:'Backend Engineer', team:'Engineering'}, ['details','itEmail','laptop','mgrRemind','plan']),
+    mkOnb({name:'Sofia Alvarez', email:'sofia.alvarez@outlook.com', phone:'+91 99001 44556', doj:addDays(TODAY,4), manager:'Daniel Okoye', designation:'Product Designer', team:'Design'}, ['details','itEmail']),
+    mkOnb({name:'Dev Malhotra', email:'dev.malhotra@gmail.com', phone:'+91 98111 20987', doj:addDays(TODAY,4), manager:'Priya Nair', designation:'DevOps Engineer', team:'Engineering'}, ['details']),
+    mkOnb({name:'Ananya Das', email:'ananya.das@gmail.com', phone:'+91 99887 65432', doj:addDays(TODAY,4), manager:'Anita Rao', designation:'Talent Recruiter', team:'People'}, ['details','itEmail']),
     mkOnb({name:'Rohan Kapoor', email:'rohan.kapoor@gmail.com', phone:'+91 97311 78890', doj:addDays(TODAY,9), manager:'Meera Iyer', designation:'Sales Executive', team:'Sales'}, ['details']),
     mkOnb({name:'Chloe Bennett', email:'chloe.bennett@yahoo.com', phone:'+91 98450 22110', doj:addDays(TODAY,16), manager:'Karan Shah', designation:'Data Analyst', team:'Analytics'}, ['details']),
-    mkOnb({name:'Imran Qureshi', email:'imran.q@gmail.com', phone:'+91 90080 33445', doj:addDays(TODAY,-3), manager:'Anita Rao', designation:'HR Generalist', team:'People'}, ['details','itEmail','laptop','mgrRemind','plan','welcome'])
+    mkOnb({name:'Imran Qureshi', email:'imran.q@gmail.com', phone:'+91 90080 33445', doj:addDays(TODAY,5), manager:'Anita Rao', designation:'HR Generalist', team:'People'}, ['details','itEmail','laptop','mgrRemind','plan','welcome'])
   ];
   S.off = [
     mkOff({name:'Neha Verma', email:'neha.verma@'+S.settings.domain, designation:'Senior QA Engineer', team:'Engineering', manager:'Priya Nair', doj:addDays(TODAY,-1140), resignDate:addDays(TODAY,-22), acceptDate:addDays(TODAY,-21), reason:'Better opportunity'}, ['resign','accept','kt']),
