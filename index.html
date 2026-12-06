@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oarding · Employee Onboarding & Offboarding Tracker</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -191,25 +189,10 @@ textarea{resize:vertical;min-height:90px;line-height:1.5}
   <header class="top">
     <div class="logo"><i></i><div style="line-height:1.05"><span id="brandName">Oarding</span><small class="tagline"><b>On</b>boarding + <b>Off</b>boarding = <b>Oarding</b></small></div></div>
     <nav class="nav" id="nav"></nav>
-    <span class="chip soft" id="syncState" style="display:none"></span>
     <button class="iconbtn" data-act="settings" title="Company settings">⚙</button>
-    <button class="iconbtn" data-act="signout" title="Sign out" id="signoutBtn" style="display:none">⏻</button>
   </header>
   <main id="view"></main>
-  <p class="note">Data is stored in your Supabase database and shared by everyone on the HR allow-list. Temporary passwords are never stored. This app is not connected to your HRMS and sends no email: use “Copy” on each reminder and send it from your mail client.</p>
-</div>
-
-<div class="modal show" id="auth" style="display:none;text-align:center">
-  <h2 class="serif" style="font-size:30px">Oarding</h2>
-  <p class="muted" style="font-size:13px;margin-bottom:6px"><b>On</b>boarding + <b>Off</b>boarding = <b>Oarding</b></p>
-  <p class="muted" id="authMsg" style="font-size:13px">Sign in with your HR work email.</p>
-  <form id="authForm" class="form" style="grid-template-columns:1fr">
-    <label class="f">Email<input id="a_email" type="email" required autocomplete="username"></label>
-    <label class="f">Password<input id="a_pwd" type="password" required minlength="8" autocomplete="current-password"></label>
-    <button class="btn pri" style="justify-content:center">Sign in</button>
-    <button type="button" class="btn ghost" id="a_signup" style="justify-content:center">Create account</button>
-  </form>
-  <p class="muted" style="font-size:12px">Only emails added to the HR allow-list can see data.</p>
+  <p class="note">Data is saved in this browser only (local storage). This prototype is not connected to your HRMS and sends no email: enter the HRMS resignation details in the form, then use “Copy” on each reminder and send it from your mail client.</p>
 </div>
 
 <div class="scrim" id="scrim" data-act="closeAll"></div>
@@ -402,70 +385,9 @@ function seed(){
   ];
   save();
 }
-/* ---- persistence: Supabase (Row Level Security: only emails in public.hr_users) ---- */
-const SB = (window.OARDING_CONFIG && window.supabase) ? window.supabase.createClient(OARDING_CONFIG.url, OARDING_CONFIG.key) : null;
-const snap = {onb:{}, off:{}};
-let saveTimer = null;
-S = {settings:{...DEFAULT_SETTINGS}, onb:[], off:[]};
-function setSync(state, msg){
-  const el = $('#syncState'); if(!el) return; el.style.display = '';
-  el.className = 'chip ' + (state === 'error' ? 'late' : state === 'saving' ? 'pending' : 'done');
-  el.textContent = state === 'error' ? '⚠ Not saved' : state === 'saving' ? '● Saving…' : '✓ Saved';
-  el.title = msg || '';
-}
-function clean(e){ const c = JSON.parse(JSON.stringify(e)); if(c.data && c.data.itEmail) c.data.itEmail.pwd = ''; return c; }  // never persist passwords
-function save(){ setSync('saving'); clearTimeout(saveTimer); saveTimer = setTimeout(syncNow, 500); }
-async function syncNow(){
-  if(!SB) return;
-  try{
-    const now = new Date().toISOString();
-    let r = await SB.from('settings').upsert({id:1, data:S.settings, updated_at:now}); if(r.error) throw r.error;
-    for(const [kind, tbl] of [['onb','joiners'], ['off','leavers']]){
-      const rows = S[kind].map(clean), ids = new Set(rows.map(x => x.id));
-      const changed = rows.filter(x => snap[kind][x.id] !== JSON.stringify(x));
-      if(changed.length){ r = await SB.from(tbl).upsert(changed.map(x => ({id:x.id, data:x, updated_at:now}))); if(r.error) throw r.error; changed.forEach(x => snap[kind][x.id] = JSON.stringify(x)); }
-      const gone = Object.keys(snap[kind]).filter(id => !ids.has(id));
-      if(gone.length){ r = await SB.from(tbl).delete().in('id', gone); if(r.error) throw r.error; gone.forEach(id => delete snap[kind][id]); }
-    }
-    setSync('saved');
-  }catch(err){ setSync('error', err.message || String(err)); toast('Could not save: ' + (err.message || err)); }
-}
-async function loadRemote(){
-  const me = await SB.from('hr_users').select('email').maybeSingle();
-  if(me.error) throw me.error;
-  if(!me.data) return false;                       // signed in but not on the allow-list
-  const [j, l, s] = await Promise.all([SB.from('joiners').select('data'), SB.from('leavers').select('data'), SB.from('settings').select('data').eq('id', 1).maybeSingle()]);
-  for(const r of [j, l, s]) if(r.error) throw r.error;
-  S = {settings:{...DEFAULT_SETTINGS, ...((s.data && s.data.data) || {})}, onb:j.data.map(x => x.data), off:l.data.map(x => x.data)};
-  S.onb.forEach(e => snap.onb[e.id] = JSON.stringify(clean(e)));
-  S.off.forEach(e => snap.off[e.id] = JSON.stringify(clean(e)));
-  return true;
-}
-function showAuth(msg){
-  $('#auth').style.display = ''; $('#scrim').classList.add('show'); $('#signoutBtn').style.display = 'none';
-  if(msg) $('#authMsg').textContent = msg;
-}
-async function boot(){
-  if(!SB){ $('#view').innerHTML = '<div class="card empty">Supabase is not configured (config.js).</div>'; return; }
-  const {data} = await SB.auth.getSession();
-  if(!data.session){ showAuth(); return; }
-  try{
-    const ok = await loadRemote();
-    if(!ok){ showAuth('You are signed in but not on the HR allow-list. Ask an admin to add your email, then sign in again.'); await SB.auth.signOut(); return; }
-    $('#auth').style.display = 'none'; $('#scrim').classList.remove('show'); $('#signoutBtn').style.display = ''; setSync('saved');
-    render();
-  }catch(err){ showAuth('Could not load data: ' + (err.message || err)); }
-}
-if(SB){
-  $('#authForm').onsubmit = async ev => { ev.preventDefault();
-    const {error} = await SB.auth.signInWithPassword({email:$('#a_email').value.trim(), password:$('#a_pwd').value});
-    if(error) $('#authMsg').textContent = error.message; else boot(); };
-  $('#a_signup').onclick = async () => {
-    const em = $('#a_email').value.trim(), pw = $('#a_pwd').value;
-    if(!em || pw.length < 8){ $('#authMsg').textContent = 'Enter your email and a password of at least 8 characters first.'; return; }
-    const {error} = await SB.auth.signUp({email:em, password:pw});
-    $('#authMsg').textContent = error ? error.message : 'Account created. Confirm via the email we sent (if asked), then sign in. An admin must also add your email to the allow-list.'; };
-}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function load(){ try{ const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); return; } }catch(e){} seed(); }
+load();
 
 /* ============ derived ============ */
 const defs = k => k === 'onb' ? ONB : OFF;
@@ -800,7 +722,7 @@ function settingsForm(){
     ${fld('s_web','Website','url',`value="${esc(s.website)}"`)}${fld('s_li','LinkedIn page','url',`value="${esc(s.linkedin)}"`)}
     ${fld('s_loc','Office location','text',`value="${esc(s.location)}"`,'full')}
     ${fld('s_time','Work timing','text',`value="${esc(s.timing)}"`)}${fld('s_dom','Email domain','text',`value="${esc(s.domain)}"`)}
-    <div class="full" style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><button type="button" class="btn danger" data-act="reset">Load sample data (replaces all)</button><span style="display:flex;gap:10px"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Save</button></span></div>
+    <div class="full" style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><button type="button" class="btn danger" data-act="reset">Reset demo data</button><span style="display:flex;gap:10px"><button type="button" class="btn ghost" data-act="closeAll">Cancel</button><button class="btn pri">Save</button></span></div>
   </form>`);
   $('#frm').onsubmit = ev => { ev.preventDefault();
     Object.assign(S.settings, {company:$('#s_company').value, hr:$('#s_hr').value, blurb:$('#s_blurb').value, website:$('#s_web').value, linkedin:$('#s_li').value, location:$('#s_loc').value, timing:$('#s_time').value, domain:$('#s_dom').value});
@@ -838,8 +760,7 @@ document.addEventListener('click', ev => {
     case 'newOff': offForm(); break;
     case 'settings': settingsForm(); break;
     case 'closeAll': closeAll(); break;
-    case 'reset': if(el.dataset.sure){ seed(); closeAll(); render(); toast('Replaced with sample data'); } else { el.dataset.sure = 1; el.textContent = 'Click again: this DELETES all real data'; } break;
-    case 'signout': SB.auth.signOut().then(() => location.reload()); break;
+    case 'reset': seed(); closeAll(); render(); toast('Demo data restored'); break;
     case 'delete': if(cur){ if(el.dataset.sure){ S[drawer.kind].splice(S[drawer.kind].indexOf(cur),1); save(); closeAll(); render(); toast('Record removed'); } else { el.dataset.sure = 1; el.textContent = 'Click again to confirm removal'; } } break;
     case 'genEmail': cur.data.itEmail.email = slug(cur.name)+'@'+S.settings.domain; save(); renderDrawer(); break;
     case 'genPwd': cur.data.itEmail.pwd = genPwd(); save(); renderDrawer(); break;
@@ -863,8 +784,8 @@ document.addEventListener('change', ev => {   // refresh previews that depend on
   if(drawer && el.dataset.g){ const y = $('#drawer').scrollTop; renderDrawer(); $('#drawer').scrollTop = y; render_bg(); }
 });
 function render_bg(){ $('#view').innerHTML = ({dash:vDash, onb:vOnb, date:vDate, board:vBoard, off:vOff})[tab](); }
-document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && $('#auth').style.display === 'none') closeAll(); });
-boot();
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape') closeAll(); });
+render();
 </script>
 </body>
 </html>
